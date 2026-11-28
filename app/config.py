@@ -22,8 +22,8 @@ def _database_url() -> str:
 class Config:
     def __init__(self) -> None:
         self.SECRET_KEY = _require("SECRET_KEY")
-        self.SQLALCHEMY_DATABASE_URI = _require("DATABASE_URL")
-        self.REDIS_URL = os.environ.get("REDIS_URL", "redis://redis:6379/0")
+        self.SQLALCHEMY_DATABASE_URI = _database_url()
+        self.REDIS_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
         self.RATELIMIT_STORAGE_URI = self.REDIS_URL
         self.PHONE_HASH_KEY = _require("PHONE_HASH_KEY")
         self.PHONE_ENC_KEY = _require("PHONE_ENC_KEY")
