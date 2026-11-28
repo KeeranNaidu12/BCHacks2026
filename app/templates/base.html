@@ -1,1 +1,20 @@
-<!doctype html><html lang="en-CA"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{% block title %}Roll Call{% endblock %}</title><link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}"><script defer src="{{ url_for('static', filename='js/dashboard.js') }}"></script>{% block head %}{% endblock %}</head><body><header class="site-header"><div class="nav"><a class="brand" href="{{ url_for('dashboard.home') }}"><img src="{{ url_for('static', filename='images/logo.png') }}" alt="" width="32" height="32"><span>roll call.</span></a><nav aria-label="Main navigation"><a href="{{ url_for('dashboard.home') }}#how-it-works">How it works</a><a class="button outline" href="{{ url_for('dashboard.login') }}">Log in</a></nav></div></header>{% block content %}{% endblock %}<footer class="site-footer"><div class="wrap"><h2>Good neighbours check in.</h2><p>Built for communities. Accessible from any SMS-capable phone.</p><div class="footer-bottom"><p>Roll Call complements official evacuation alerts. Follow official evacuation instructions.</p><a href="{{ url_for('dashboard.privacy') }}">Privacy</a></div></div></footer></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Roll Call{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="{{ url_for('dashboard.home') }}">Roll Call</a>
+  </header>
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

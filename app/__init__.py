@@ -1,11 +1,19 @@
 from flask import Flask
 
-def create_app():
+from app.config import Config
+from app.extensions import db
+
+
+def create_app() -> Flask:
     app = Flask(__name__)
-    from app.dashboard.routes import bp
-    app.register_blueprint(bp)
-    @app.after_request
-    def preview_headers(response):
-        response.headers['Content-Security-Policy'] = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'"
-        return response
+    app.config.from_object(Config())
+
+    db.init_app(app)
+
+    from app import models  # noqa: F401  registers tables with SQLAlchemy
+
+    from app.dashboard.routes import bp as dashboard_bp
+
+    app.register_blueprint(dashboard_bp)
+
     return app
