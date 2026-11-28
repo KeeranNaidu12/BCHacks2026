@@ -228,8 +228,8 @@ def main():
     if synthetic:
         noun = "site" if site_count == 1 else "sites"
         title = f"Synthetic wildfire scenario · {site_count} ignition {noun}"
-        source = "Provided" if len(args.point or ()) == site_count else "Mixed" if args.point else "Historical"
-        observed_note = ("Seed locations", source)
+        speed_draw = "Uniform" if speed_range and speed_range[0] < speed_range[1] else "Fixed"
+        observed_note = ("Speed draw", speed_draw)
         caption = "Starts and arrival simulated.\nNo recorded outlines."
     else:
         case_label = fire_keys[0][1] if len(fire_keys) == 1 else f"{site_count} ignition sites"
