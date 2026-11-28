@@ -1,19 +1,49 @@
 from flask import Flask
-
+from werkzeug.middleware.proxy_fix import ProxyFix
 from app.config import Config
-from app.extensions import db
+from app.extensions import csrf, db, limiter, login_manager
+from app import models
+from app.dashboard.routes import bp as dashboard_bp
 
+CSP = "; ".join([
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self'",
+    "img-src 'self' data: https://*.tile.openstreetmap.org",
+    "font-src 'self'",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+])
 
-def create_app() -> Flask:
+def create_app(overrides: dict | None = None) -> Flask:
     app = Flask(__name__)
     app.config.from_object(Config())
+    if overrides:
+        app.config.update(overrides)  # tests: mock SMS, test DB
+
+    if app.config.get("TRUST_PROXY"):
+
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
     db.init_app(app)
-
-    from app import models  # noqa: F401  registers tables with SQLAlchemy
-
-    from app.dashboard.routes import bp as dashboard_bp
+    csrf.init_app(app)
+    limiter.init_app(app)
+    login_manager.init_app(app)
 
     app.register_blueprint(dashboard_bp)
+
+    @app.after_request
+    def security_headers(resp):
+        resp.headers["Content-Security-Policy"] = CSP
+        resp.headers["X-Content-Type-Options"] = "nosniff"
+        resp.headers["Referrer-Policy"] = "same-origin"
+        return resp
+
+    @app.get("/healthz")
+    def healthz():
+        return {"status": "ok"}
 
     return app

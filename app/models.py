@@ -1,6 +1,6 @@
 """All database tables. See the Roll Call schema design for the reasoning behind each rule."""
+from flask_login import UserMixin
 from datetime import datetime
-
 from geoalchemy2 import Geography
 from sqlalchemy import (
     BigInteger,
@@ -20,7 +20,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from app.extensions import db
+from app.extensions import db, login_manager
 
 STATUSES = ("SAFE", "HELP", "AWAY", "UNCLEAR", "NO_REPLY")
 PARSED_BY = ("keyword", "ai", "captain")
@@ -40,7 +40,7 @@ def _created_at() -> Mapped[datetime]:
 # ---------- Setup data: entered before an emergency, kept ----------
 
 
-class User(db.Model):
+class User(UserMixin, db.Model):
     """A captain. Residents never have accounts."""
 
     __tablename__ = "users"
@@ -61,6 +61,10 @@ class User(db.Model):
 
     def check_password(self, password: str) -> bool:
         return check_password_hash(self.password_hash, password)
+
+@login_manager.user_loader
+def load_user(user_id: str) -> User | None:
+    return db.session.get(User, int(user_id))
 
 
 class Group(db.Model):
