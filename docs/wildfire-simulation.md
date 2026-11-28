@@ -8,11 +8,12 @@ The [dataset](../dataset/) contains original KMZ files and CSV exports. The Fire
 
 ## Run the demo
 
-Use Python 3.12 with Matplotlib and a graphical desktop. Matplotlib is already used by this standalone demo but is not part of the Flask app's [requirements](../requirements.txt). No database or SMS credentials are needed.
+Use Python 3.12 on a graphical desktop. The shared [requirements file](../requirements.txt) includes Matplotlib. No database or SMS credentials are needed.
 
 Run from the repository root:
 
 ```powershell
+python -m pip install -r requirements.txt
 python -m simulation.plot_wildfire
 ```
 
