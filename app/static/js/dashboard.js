@@ -1,0 +1,1 @@
+document.querySelectorAll('.preview-form').forEach(form => { form.addEventListener('submit', event => { event.preventDefault(); const feedback = form.querySelector('.form-feedback'); feedback.textContent = 'Preview only — the Flask backend is not connected.'; feedback.hidden = false; }); });
