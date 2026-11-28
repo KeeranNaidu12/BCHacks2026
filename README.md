@@ -1,7 +1,36 @@
-# Okanagan Wildfire Check-In (BC Hacks 2026)
+# Roll Call — Okanagan Wildfire Check-In
 
-A neighbourhood phone tree rebuilt for wildfire evacuations. Official alerts tell people to leave;
-Roll Call confirms who actually got out. A street captain starts a check-in, every household gets an
-SMS ("Reply SAFE, HELP or AWAY"), replies update a live map, non-responders are escalated.
+**BC Hacks 2026**
 
-Stack: Flask, htmx, PostgreSQL/PostGIS, Redis/RQ, Twilio, Leaflet, Docker.
+Roll Call is an SMS phone tree for wildfire evacuations. Official alerts tell people when to leave. Roll Call helps a street captain see which households have checked in, which have asked for help, and which still need a follow-up. It supplements official alerts; it does not issue evacuation orders.
+
+## Table of contents
+
+- [How the check-in works](#how-the-check-in-works)
+- [Current status](#current-status)
+- [Tech stack](#tech-stack)
+- [Project guide](docs/README.md)
+- [Local development](docs/local-development.md)
+- [Wildfire simulation](docs/wildfire-simulation.md)
+
+## How the check-in works
+
+1. A street captain starts a check-in for their neighbourhood.
+2. Households receive an SMS asking them to reply `SAFE`, `HELP`, or `AWAY`.
+3. Replies update the captain's map and priority list.
+4. Households that haven't replied get a reminder, then the captain is alerted so they can follow up.
+
+## Current status
+
+This checkout has the Flask landing page, PostGIS database setup, and a standalone wildfire simulation. The SMS check-in workflow above is the intended MVP. Captain and household enrollment, sending and receiving SMS, the live dashboard, and automated follow-ups are not wired up in this checkout.
+
+## Tech stack
+
+| Area | Stack |
+| --- | --- |
+| App foundation | Python 3.12, Flask, Jinja2, SQLAlchemy, PostgreSQL/PostGIS |
+| Planned live dashboard | htmx and Leaflet |
+| Planned SMS and background jobs | Twilio, Redis, and RQ |
+| Local database | Docker Compose |
+
+The [wildfire simulation](docs/wildfire-simulation.md) uses Matplotlib and runs separately from the web app.
