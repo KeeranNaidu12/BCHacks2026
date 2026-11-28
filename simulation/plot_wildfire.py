@@ -277,8 +277,6 @@ def main():
     for index, ring in enumerate(rings):
         map_ax.plot(*zip(*ring), color="#285372", linestyle="--", linewidth=1.6, zorder=3,
                     label="Recorded perimeter" if index == 0 else None)
-    map_ax.autoscale_view()
-    full_limits = map_ax.get_xlim(), map_ax.get_ylim()
     map_title = "Spread map · All sites" if site_count > 1 else "Spread map"
     map_ax.set(
         aspect="equal", title=map_title, xlabel="East (km)", ylabel="North (km)",
@@ -324,9 +322,8 @@ def main():
     slider = Slider(fig.add_axes((0.16, 0.07, 0.60, 0.04)), "Minute",
                     minutes[0], minutes[-1], valinit=minutes[0], valstep=1, valfmt="%d")
     play_button = Button(fig.add_axes((0.83, 0.065, 0.09, 0.05)), "Play")
-    zoom_out_button = Button(fig.add_axes((0.79, 0.13, 0.042, 0.05)), "−")
-    zoom_in_button = Button(fig.add_axes((0.838, 0.13, 0.042, 0.05)), "+")
-    fit_button = Button(fig.add_axes((0.886, 0.13, 0.077, 0.05)), "Fit all")
+    zoom_out_button = Button(fig.add_axes((0.83, 0.13, 0.042, 0.05)), "−")
+    zoom_in_button = Button(fig.add_axes((0.878, 0.13, 0.042, 0.05)), "+")
     timer = fig.canvas.new_timer(interval=100)
     playing = False
     previous_cells = None
@@ -376,10 +373,6 @@ def main():
             slider.set_val(minutes[0])
         set_playing(not playing)
 
-    def fit_all(_event):
-        map_ax.set(title=map_title, xlim=full_limits[0], ylim=full_limits[1])
-        fig.canvas.draw_idle()
-
     def focus_site(event):
         if event.artist is not ignitions or not len(event.ind):
             return
@@ -408,7 +401,6 @@ def main():
     play_button.on_clicked(toggle_play)
     zoom_in_button.on_clicked(lambda _event: zoom_map(0.7))
     zoom_out_button.on_clicked(lambda _event: zoom_map(1 / 0.7))
-    fit_button.on_clicked(fit_all)
     fig.canvas.mpl_connect("pick_event", focus_site)
     timer.add_callback(advance)
     update(minutes[0])

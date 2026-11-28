@@ -346,6 +346,7 @@ class FireDatasetTests(unittest.TestCase):
             self.assertFalse(figure.legends[0].get_window_extent(renderer).overlaps(map_axis.bbox))
             self.assertEqual(len(notes_axis.tables), 1)
             self.assertNotIn("More arrivals", buttons)
+            self.assertNotIn("Fit all", buttons)
             for cell in notes.get_celld().values():
                 text = cell.get_text().get_window_extent(renderer)
                 self.assertLessEqual(text.x1, cell.get_window_extent(renderer).x1)
@@ -374,9 +375,6 @@ class FireDatasetTests(unittest.TestCase):
             figure.canvas.callbacks.process("pick_event", pick)
             self.assertEqual(map_axis.get_title(), "Spread map · Site 2")
             self.assertAlmostEqual(sum(map_axis.get_xlim()) / 2, east)
-            click("Fit all")
-            self.assertGreater(map_axis.get_ylim()[1], 20)
-            self.assertEqual(map_axis.get_title(), "Spread map · All sites")
             self.assertEqual(sliders[0].val, 300)
 
 
