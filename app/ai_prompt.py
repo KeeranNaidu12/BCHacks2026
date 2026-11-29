@@ -19,7 +19,8 @@ Reply with JSON only, in exactly this shape:
 {"status": "SAFE" | "HELP" | "AWAY" | "UNCLEAR",
  "confidence": a number from 0 to 1 (how sure you are of the status),
  "flags": [{"kind": "other_household_at_risk" | "pet_left_behind" | "mobility_need" | "other",
-            "note": "short summary"}]}
+            "note": "short summary"}],
+ "language": the language the message is written in, as a two-letter code ("en", "es", "hi", "zh", "pa"...)}
 
 status describes the SENDER'S OWN household:
 - HELP: the sender or someone in their home needs help, is trapped, hurt, can't leave, has no way out,

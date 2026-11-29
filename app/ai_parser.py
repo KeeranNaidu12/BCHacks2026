@@ -19,6 +19,7 @@ Runs in the worker (app/worker.py), never in the webhook: Twilio waits only abou
 """
 import json
 import logging
+import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from urllib.error import HTTPError
@@ -30,6 +31,7 @@ from sqlalchemy import func, or_, select
 from app.checkins import service
 from app.extensions import db
 from app.models import FLAG_KINDS, CheckIn, Event, Flag
+from app.sms import copy
 
 log = logging.getLogger(__name__)
 
@@ -57,13 +59,16 @@ class AIResult:
     status: str
     confidence: float
     flags: list[AIFlag] = field(default_factory=list)
+    language: str | None = None  # two-letter code like "es", used to confirm in their language
 
 
 def parse_answer(raw: str) -> AIResult | None:
     """The model's JSON answer as an AIResult, or None if it doesn't match the format.
 
     Format: {"status": "SAFE"|"HELP"|"AWAY"|"UNCLEAR", "confidence": 0-1,
-             "flags": [{"kind": one of models.FLAG_KINDS, "note": "short text"}]}
+             "flags": [{"kind": one of models.FLAG_KINDS, "note": "short text"}],
+             "language": optional two-letter code like "es"}
+    A missing or odd language is ignored (English is used), never a reason to reject the answer.
     """
     try:
         data = json.loads(raw)
@@ -86,7 +91,15 @@ def parse_answer(raw: str) -> AIResult | None:
         if kind not in FLAG_KINDS or not isinstance(note, str) or not note.strip():
             return None
         clean.append(AIFlag(kind, " ".join(note.split())[:NOTE_MAX]))
-    return AIResult(status, float(confidence), clean)
+    return AIResult(status, float(confidence), clean, _language(data.get("language")))
+
+
+def _language(value) -> str | None:
+    """'es', 'ES' or 'zh-CN' -> 'es' / 'zh'. Anything else -> None."""
+    if not isinstance(value, str):
+        return None
+    code = value.strip().lower().split("-")[0]
+    return code if re.fullmatch(r"[a-z]{2}", code) else None
 
 
 def decide_status(current: str, answer: AIResult, min_confidence: float) -> str:
@@ -255,10 +268,16 @@ def run_ai_parser(limit: int = 5, provider: AIProvider | None = None, build_mess
             "confidence": answer.confidence,
             "flags": [{"kind": f.kind, "note": f.note} for f in answer.flags],
             "provider": provider.name,
+            "language": answer.language,
         }
         if new_status != checkin.status:
             # See decide_status for when the AI may change a status. set_status alerts the captain on HELP.
             service.set_status(checkin, new_status, parsed_by="ai")
+            if new_status in copy.ACK_STATUSES:
+                # Their first answer from us was "sorry, we didn't understand" (or "marked SAFE" before
+                # the AI saw a need), so tell them what we understood, in their language if we have it.
+                for contact in service.main_contacts(checkin.household):
+                    service.queue_text(checkin.event, contact, copy.ack(new_status, answer.language))
         for flag in answer.flags:
             db.session.add(Flag(event_id=checkin.event_id, reported_by_household_id=checkin.household_id,
                                 kind=flag.kind, text=flag.note))
