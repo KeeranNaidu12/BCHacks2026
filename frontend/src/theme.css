@@ -24,7 +24,11 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid 
 .site-header { border-bottom: 1px solid var(--line); }
 .nav { max-width: 1200px; margin: auto; padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .brand { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; color: var(--forest); font-weight: 650; font-size: 1.15rem; min-height: 44px; white-space: nowrap; }
-.brand img { object-fit: contain; }
+.brand img {
+width: 180px;
+height: auto;
+object-fit: contain;
+}
 nav { display: flex; align-items: center; gap: 12px; font-size: .85rem; }
 nav a { text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
 .button { display: inline-flex; justify-content: center; align-items: center; min-height: 44px; padding: 10px 14px; border: 1px solid var(--forest); border-radius: var(--radius); text-decoration: none; cursor: pointer; font-size: .9rem; line-height: 1.35; }

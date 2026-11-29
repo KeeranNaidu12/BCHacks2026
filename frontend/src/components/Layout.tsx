@@ -27,8 +27,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       <header className="site-header">
         <div className="nav">
           <Link className="brand" to="/">
-            <img src={logo} alt="" width={32} height={32} />
-            <span>roll call.</span>
+            <img src={logo} alt="" width={200} />
           </Link>
           <nav aria-label="Main navigation">
             <Link to="/#how-it-works">How it works</Link>
@@ -63,7 +62,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           <h2>Good neighbours check in.</h2>
           <p>Built for communities. Accessible from any SMS-capable phone.</p>
           <div className="footer-bottom">
-            <p>Roll Call complements official evacuation alerts. Follow official evacuation instructions.</p>
+            <p>FireWatch complements official evacuation alerts. Follow official evacuation instructions.</p>
             <Link to="/privacy">Privacy</Link>
           </div>
         </div>
