@@ -49,7 +49,7 @@ docker compose exec backend python scripts/sms_demo.py status
 
 `docker compose logs -f worker` shows each `[mock sms]`. For a quick escalation demo set
 `REMINDER_AFTER_MINUTES=1` and `CAPTAIN_ALERT_AFTER_MINUTES=2` in `.env`.
-The demo captain logs in as `demo-captain@rollcall.test` / `demo-pass-123`.
+The demo captain logs in as `demo-captain@firewatch.test` / `demo-pass-123`.
 
 ## 2. Real texts with Twilio
 

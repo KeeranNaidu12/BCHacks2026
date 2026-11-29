@@ -1,0 +1,229 @@
+// The captain dashboard: what the captain sees during a check-in and the actions they can take.
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { ApiError } from "../api";
+import { loggedIn, mockApi, renderPage } from "../test/render";
+import CaptainMap from "./CaptainMap";
+
+const counts = { SAFE: 1, HELP: 1, NO_REPLY: 0, AWAY: 0, UNCLEAR: 0, NOT_CHECKED_IN: 0 };
+const help = {
+  id: 1, address: "102 Demo St, Kelowna", lat: null, lng: null, status: "HELP", checkinId: 11,
+  reply: "not sure if we should leave, smoke is getting thick", parsedBy: "ai", needs: ["Mobility assistance"], priority: true,
+};
+const safe = {
+  id: 2, address: "101 Demo St, Kelowna", lat: null, lng: null, status: "SAFE", checkinId: 12,
+  reply: "SAFE", parsedBy: "keyword", needs: [], priority: false,
+};
+const activeCheckIn = {
+  group: { id: 3, name: "Maple Street" }, center: null, households: [help, safe], counts, orderPolygon: null,
+  event: { id: 7, source: "manual", startedAt: "2026-11-29T10:00:00Z" },
+  flags: [{ id: 1, kind: "pet_left_behind", text: "dog still in the house", reportedBy: "101 Demo St, Kelowna" }],
+};
+const noCheckIn = { ...activeCheckIn, event: null, flags: [], households: [{ ...safe, status: "NOT_CHECKED_IN", checkinId: null, reply: null }] };
+const fires = { state: "no_location", fires: [], fetchedAt: null };
+
+function renderDashboard() {
+  return renderPage(<CaptainMap />, { path: "/groups/3/dashboard", route: "/groups/:id/dashboard" });
+}
+
+/** The list row for one household. */
+async function row(address: string) {
+  return (await screen.findByRole("button", { name: address })).closest("li") as HTMLElement;
+}
+
+describe("Captain dashboard", () => {
+  beforeEach(() => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+  });
+
+  it("lists households in the order the server ranks them, with replies and needs", async () => {
+    mockApi({ ...loggedIn, "/api/groups/3/map": activeCheckIn, "/api/groups/3/map/fires": fires });
+    renderDashboard();
+
+    expect(await screen.findByRole("heading", { name: "Maple Street" })).toBeInTheDocument();
+    const addresses = screen.getAllByRole("button", { name: /Demo St/ }).map((b) => b.textContent);
+    expect(addresses).toEqual(["102 Demo St, Kelowna", "101 Demo St, Kelowna"]); // HELP first
+
+    const helpRow = await row("102 Demo St, Kelowna");
+    expect(helpRow.querySelector(".cm-status")).toHaveTextContent("Need help"); // the status, not the "Need help" button
+    expect(within(helpRow).getByText(/Priority · Mobility assistance/)).toBeInTheDocument();
+    expect(within(helpRow).getByText(/AI interpreted; review needed/)).toBeInTheDocument();
+    expect(within(await row("101 Demo St, Kelowna")).queryByText(/AI interpreted/)).not.toBeInTheDocument();
+  });
+
+  it("shows warnings the AI picked out of replies", async () => {
+    mockApi({ ...loggedIn, "/api/groups/3/map": activeCheckIn, "/api/groups/3/map/fires": fires });
+    renderDashboard();
+
+    const box = (await screen.findByRole("heading", { name: "Reported by residents" })).closest("section") as HTMLElement;
+    expect(box).toHaveTextContent("Pet left behind: dog still in the house");
+    expect(box).toHaveTextContent("from 101 Demo St, Kelowna");
+  });
+
+  it("lets the captain correct a status after confirming", async () => {
+    const api = mockApi({
+      ...loggedIn, "/api/groups/3/map": activeCheckIn, "/api/groups/3/map/fires": fires,
+      "POST /api/checkins/11/status": { ok: true },
+    });
+    renderDashboard();
+
+    await userEvent.click(within(await row("102 Demo St, Kelowna")).getByRole("button", { name: "Safe" }));
+
+    expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining("Mark 102 Demo St, Kelowna as Safe"));
+    expect(api).toHaveBeenCalledWith("/api/checkins/11/status", "POST", { status: "SAFE" });
+  });
+
+  it("does nothing if the captain cancels", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    const api = mockApi({ ...loggedIn, "/api/groups/3/map": activeCheckIn, "/api/groups/3/map/fires": fires });
+    renderDashboard();
+
+    await userEvent.click(within(await row("102 Demo St, Kelowna")).getByRole("button", { name: "Safe" }));
+
+    expect(api).not.toHaveBeenCalledWith("/api/checkins/11/status", "POST", expect.anything());
+  });
+
+  it("starts a check-in, which texts every household", async () => {
+    const api = mockApi({
+      ...loggedIn, "/api/groups/3/map": noCheckIn, "/api/groups/3/map/fires": fires,
+      "POST /api/groups/3/checkin": { id: 7 },
+    });
+    renderDashboard();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Start check-in" }));
+
+    expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining("queues SMS messages"));
+    expect(api).toHaveBeenCalledWith("/api/groups/3/checkin", "POST", {});
+  });
+
+  it("can't start a check-in with no households", async () => {
+    mockApi({ ...loggedIn, "/api/groups/3/map": { ...noCheckIn, households: [] }, "/api/groups/3/map/fires": fires });
+    renderDashboard();
+
+    expect(await screen.findByRole("button", { name: "Start check-in" })).toBeDisabled();
+    expect(screen.getByText("No households have joined this group.")).toBeInTheDocument();
+  });
+
+  it("draws homes and fires on the map, and selecting a home shows its details", async () => {
+    const mapped = {
+      ...activeCheckIn, center: [49.88, -119.49],
+      households: [{ ...help, lat: 49.88, lng: -119.49 }, { ...safe, lat: 49.881, lng: -119.491 }],
+      orderPolygon: { type: "Polygon", coordinates: [[[-119.5, 49.87], [-119.48, 49.87], [-119.48, 49.89], [-119.5, 49.87]]] },
+    };
+    const nearby = {
+      state: "available", fetchedAt: "2026-11-29T10:00:00Z",
+      fires: [{ id: "K1", number: "K71234", name: "McDougall Creek", status: "Out of control", size: 1200, lat: 49.9, lng: -119.6, distanceKm: 8.4 }],
+    };
+    mockApi({ ...loggedIn, "/api/groups/3/map": mapped, "/api/groups/3/map/fires": nearby });
+    renderDashboard();
+    const user = userEvent.setup();
+
+    expect(await screen.findByRole("heading", { name: "McDougall Creek" })).toBeInTheDocument();
+    expect(screen.getByText(/8.4 km/)).toBeInTheDocument();
+    const marker = screen.getByRole("button", { name: "102 Demo St, Kelowna: Need help" });
+    await user.click(marker);
+    expect(document.querySelector(".cm-chosen")).toHaveTextContent("102 Demo St, Kelowna");
+
+    for (const name of ["Zoom in", "Zoom out", "Pan west", "Pan east", "Pan north", "Pan south"]) {
+      await user.click(screen.getByRole("button", { name }));
+    }
+    await user.click(screen.getByRole("button", { name: "Nearest fire" }));
+    await user.click(screen.getByRole("button", { name: "Homes" }));
+    await user.click(screen.getByRole("button", { name: "Hide streets" }));
+    expect(screen.getByText(/Coordinate view; streets hidden/)).toBeInTheDocument();
+  });
+
+  it("shows when the check-in started and when each household replied", async () => {
+    mockApi({
+      ...loggedIn, "/api/groups/3/map": {
+        ...activeCheckIn, households: [{ ...safe, repliedAt: "2026-11-29T10:05:00Z" }, help],
+      },
+      "/api/groups/3/map/fires": fires,
+    });
+    renderDashboard();
+
+    const started = new Date("2026-11-29T10:00:00Z").toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    const replied = new Date("2026-11-29T10:05:00Z").toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    expect(await screen.findByText(`Check-in active · started ${started}`)).toBeInTheDocument();
+    expect(within(await row("101 Demo St, Kelowna")).getByText(`Replied ${replied}`)).toBeInTheDocument();
+    expect(within(await row("102 Demo St, Kelowna")).queryByText(/Replied/)).not.toBeInTheDocument();
+  });
+
+  it("shows texts that never arrived instead of \"No reply\"", async () => {
+    const waiting = { ...safe, status: "NO_REPLY", reply: null, parsedBy: null };
+    mockApi({
+      ...loggedIn, "/api/groups/3/map": {
+        ...activeCheckIn, households: [
+          { ...waiting, id: 5, address: "5 Failed St", checkinId: 15, delivery: "failed" },
+          { ...waiting, id: 6, address: "6 Stopped St", checkinId: 16, delivery: "skipped" },
+          { ...waiting, id: 7, address: "7 Quiet St", checkinId: 17, delivery: "sent" },
+        ],
+      },
+      "/api/groups/3/map/fires": fires,
+    });
+    renderDashboard();
+
+    const failed = await row("5 Failed St");
+    expect(failed.querySelector(".cm-status")).toHaveTextContent("Text failed");
+    expect(failed).toHaveTextContent("couldn't be delivered. Call them.");
+    const stopped = await row("6 Stopped St");
+    expect(stopped.querySelector(".cm-status")).toHaveTextContent("Not texted");
+    expect(stopped).toHaveTextContent("opted out of texts");
+    expect((await row("7 Quiet St")).querySelector(".cm-status")).toHaveTextContent("No reply"); // delivered, just quiet
+  });
+
+  it("shows how far a no-reply has been escalated", async () => {
+    const waiting = { ...safe, status: "NO_REPLY", reply: null, parsedBy: null, delivery: "sent" };
+    mockApi({
+      ...loggedIn, "/api/groups/3/map": {
+        ...activeCheckIn, households: [
+          { ...waiting, id: 5, address: "5 Reminded St", checkinId: 15, escalation: "reminded" },
+          { ...waiting, id: 6, address: "6 Alerted St", checkinId: 16, escalation: "captainAlerted" },
+          { ...safe, id: 7, address: "7 Safe St", checkinId: 17, escalation: "captainAlerted" },
+        ],
+      },
+      "/api/groups/3/map/fires": fires,
+    });
+    renderDashboard();
+
+    expect(await row("5 Reminded St")).toHaveTextContent("Reminder sent");
+    expect(await row("6 Alerted St")).toHaveTextContent("you were alerted");
+    expect(await row("7 Safe St")).not.toHaveTextContent("you were alerted"); // they've answered since
+  });
+
+  it("shows the household's notes when it's selected", async () => {
+    mockApi({
+      ...loggedIn, "/api/groups/3/map": { ...activeCheckIn, households: [{ ...help, notes: "Use the side door" }, safe] },
+      "/api/groups/3/map/fires": fires,
+    });
+    renderDashboard();
+
+    expect(screen.queryByText("Notes: Use the side door")).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: "102 Demo St, Kelowna" }));
+    const panel = document.querySelector(".cm-selected") as HTMLElement;
+    expect(panel).toHaveTextContent("Notes: Use the side door");
+    expect(panel).toHaveTextContent("Reply: not sure if we should leave");
+  });
+
+  it("dismisses a resident report after confirming", async () => {
+    const api = mockApi({
+      ...loggedIn, "/api/groups/3/map": activeCheckIn, "/api/groups/3/map/fires": fires,
+      "POST /api/flags/1/resolve": undefined,
+    });
+    renderDashboard();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Dismiss report: dog still in the house" }));
+
+    expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining("Dismiss this report?"));
+    expect(api).toHaveBeenCalledWith("/api/flags/1/resolve", "POST", {});
+  });
+
+  it("says so when the household data can't be loaded", async () => {
+    mockApi({ ...loggedIn, "/api/groups/3/map": new ApiError(404, { error: "Not found." }), "/api/groups/3/map/fires": fires });
+    renderDashboard();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Household data could not be refreshed");
+  });
+});

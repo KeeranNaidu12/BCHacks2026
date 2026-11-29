@@ -1,0 +1,19 @@
+# Backend test coverage: measures the app/ code while the unittest suite runs.
+#   docker compose exec backend coverage run -m unittest discover tests
+#   docker compose exec backend coverage report
+[run]
+source = app
+branch = true
+omit =
+    app/static/*
+
+[report]
+show_missing = true
+skip_covered = false
+fail_under = 80
+exclude_lines =
+    pragma: no cover
+    if __name__ == .__main__.:
+
+[html]
+directory = htmlcov

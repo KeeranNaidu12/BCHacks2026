@@ -1,0 +1,3 @@
+# Development and test tools. Not installed on Render (see Dockerfile.render).
+-r requirements.txt
+coverage>=7.6,<8

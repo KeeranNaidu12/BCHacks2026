@@ -27,7 +27,7 @@ from geoalchemy2.elements import WKTElement  # noqa: E402
 from app.security import encrypt_phone, normalise_phone, phone_hash  # noqa: E402
 
 KEYWORD = "DEMO"
-EMAIL = "demo-captain@rollcall.test"
+EMAIL = "demo-captain@firewatch.test"
 # Fictional 555-01xx numbers. Pass real ones with --captain-phone / --phone for Twilio.
 DEFAULT_CAPTAIN_PHONE = "+12505550199"
 # Around Upper Mission, Kelowna, so the dashboard map has something to show.
