@@ -11,7 +11,7 @@ class CheckinApiGuardTests(unittest.TestCase):
         self.client = app.test_client()
 
     def test_dashboard_data_needs_login(self):
-        resp = self.client.get("/api/groups/1/checkin")
+        resp = self.client.get("/api/groups/1/map")
         self.assertEqual(resp.status_code, 401)
         self.assertIn("error", resp.get_json())
 
