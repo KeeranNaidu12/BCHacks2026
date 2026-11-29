@@ -3,6 +3,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from app.config import Config
 from app.extensions import csrf, db, limiter, login_manager
 from app import models
+from app.auth.routes import bp as auth_bp
 from app.dashboard.routes import bp as dashboard_bp
 
 CSP = "; ".join([
@@ -33,6 +34,7 @@ def create_app(overrides: dict | None = None) -> Flask:
     limiter.init_app(app)
     login_manager.init_app(app)
 
+    app.register_blueprint(auth_bp)
     app.register_blueprint(dashboard_bp)
 
     @app.after_request
