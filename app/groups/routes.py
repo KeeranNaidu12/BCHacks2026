@@ -1,7 +1,8 @@
 """A captain's groups (streets or neighbourhoods) as a JSON API for the React frontend.
 
-Residents join a group by texting its join keyword, so keywords are unique across
-all groups and can't be a word the SMS side already reacts to.
+Residents join a group by entering its join keyword at /join, so keywords are unique across
+all groups. They also can't be a word the SMS side already reacts to, so a keyword never
+gets mistaken for a reply if texting to join is added later.
 Every request that changes data must send the X-CSRFToken header (see app/auth/routes.py).
 """
 import re

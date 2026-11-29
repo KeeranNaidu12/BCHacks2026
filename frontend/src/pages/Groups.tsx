@@ -26,7 +26,7 @@ export default function Groups() {
       <p className="eyebrow">Captain workspace</p>
       <h1>Your groups.</h1>
       <p className="muted">
-        Each group is a street or neighbourhood. Residents join by texting the group's keyword.
+        Each group is a street or neighbourhood. Share its join link, or its keyword for neighbours to enter at /join.
       </p>
       <div className="actions">
         <Link className="button primary" to="/groups/new">
