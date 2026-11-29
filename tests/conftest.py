@@ -32,6 +32,7 @@ class DatabaseTestCase(unittest.TestCase):
             "WTF_CSRF_ENABLED": False,
             "RATELIMIT_ENABLED": False,
             "GEOCODER": "none",  # never call the real geocoder from tests
+            "AI_PROVIDER": "none",  # never call the real AI from tests
         })
         with self.app.app_context():
             db.session.execute(text("CREATE EXTENSION IF NOT EXISTS postgis"))
