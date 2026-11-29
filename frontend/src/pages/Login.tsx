@@ -28,7 +28,7 @@ export default function Login() {
     try {
       const data = await api<{ user: User }>("/api/login", "POST", { email, password, remember });
       setUser(data.user);
-      navigate(safeNext(searchParams.get("next")));
+      navigate(safeNext(searchParams.get("next") ?? "/groups"));
     } catch (err) {
       if (err instanceof ApiError) {
         setErrors(err.fieldErrors);

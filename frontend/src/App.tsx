@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import Layout from "./components/Layout";
 import { GuestOnly, RequireAuth } from "./components/RouteGuards";
 import Account from "./pages/Account";
+import CaptainMap from "./pages/CaptainMap";
 import GroupForm from "./pages/GroupForm";
 import Groups from "./pages/Groups";
 import Home from "./pages/Home";
@@ -27,6 +28,7 @@ export default function App() {
         <Route path="/account" element={<RequireAuth><Account /></RequireAuth>} />
         <Route path="/groups" element={<RequireAuth><Groups /></RequireAuth>} />
         <Route path="/groups/new" element={<RequireAuth><GroupForm /></RequireAuth>} />
+        <Route path="/groups/:id/dashboard" element={<RequireAuth><CaptainMap /></RequireAuth>} />
         <Route path="/groups/:id/edit" element={<RequireAuth><GroupForm /></RequireAuth>} />
         <Route path="/groups/:groupId/households" element={<RequireAuth><Households /></RequireAuth>} />
         <Route path="/households/:id/edit" element={<RequireAuth><HouseholdForm /></RequireAuth>} />
