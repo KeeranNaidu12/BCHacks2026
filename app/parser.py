@@ -33,9 +33,11 @@ def parse_reply(body: str) -> ParseResult:
     text = normalize(body)
     if not text:
         return ParseResult("UNCLEAR", False)
+    bare = len(text.split()) == 1
+    # "we don't need anything" isn't a call for help.
+    text = re.sub(r"\b(dont|do not|no) need\b", " ", text)
 
     words = set(text.split())
-    bare = len(text.split()) == 1
 
     if words & HELP_WORDS or _has_phrase(text, HELP_PHRASES):
         return ParseResult("HELP", bare)

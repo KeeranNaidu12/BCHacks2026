@@ -80,6 +80,9 @@ class CombineTests(unittest.TestCase):
         self.assertEqual(combine("SAFE", AiReading("AWAY")), ("SAFE", "keyword"))
         self.assertEqual(combine("AWAY", AiReading("SAFE")), ("AWAY", "keyword"))
 
+    def test_ai_can_doubt_a_keyword_safe(self):
+        self.assertEqual(combine("SAFE", AiReading("UNCLEAR")), ("UNCLEAR", "ai"))
+
 
 class ReadReplyTests(unittest.TestCase):
     def setUp(self):

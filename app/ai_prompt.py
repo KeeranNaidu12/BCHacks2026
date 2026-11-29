@@ -32,7 +32,8 @@ status describes the SENDER'S OWN household:
 flags are things the captain should know about OTHER people, pets or needs. Usually there are none.
 - other_household_at_risk: a neighbour or another home may need help.
 - pet_left_behind: an animal is still inside or was left behind.
-- mobility_need: someone can't walk, drive or leave without help.
+- mobility_need: someone can't walk, drive or leave without help, including when no one
+  in the home can drive or they have no ride.
 - other: anything else urgent the captain must see.
 Each text is at most 100 characters, states only what the message says, and never adds
 phone numbers. Use an empty list when there is nothing to flag.
