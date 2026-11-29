@@ -12,3 +12,4 @@ matplotlib>=3.11,<4
 
 sqlalchemy
 shapely>=2.0,<3
+gunicorn>=23,<24
