@@ -99,7 +99,7 @@ class CaptainHouseholdTests(DatabaseTestCase):
     def test_list_shows_details_and_phones_sorted_by_address(self):
         self.add_household(self.group["id"], address="1 Apple Ave", phone="250-555-0201")
         data = self.client.get(f"/api/groups/{self.group['id']}/households").get_json()
-        self.assertEqual(data["group"], {"id": self.group["id"], "name": "Maple Street"})
+        self.assertEqual(data["group"], {"id": self.group["id"], "name": "Maple Street", "role": "captain"})
         self.assertEqual([h["address"] for h in data["households"]], ["1 Apple Ave", "123 Maple St, Kelowna, BC"])
         maple = data["households"][1]
         self.assertEqual((maple["phone"], maple["backupPhone"]), ("+12505550200", "+12505550299"))

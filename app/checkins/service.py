@@ -124,15 +124,20 @@ def all_clear(event: Event) -> None:
 
 
 def get_alert_recipients(event: Event) -> list[str]:
-    """Phone numbers for captain alerts.
+    """Phone numbers for captain alerts: the captain first, then every sub-captain.
 
-    The one place that decides who gets captain alerts, so option C (ranked
-    captains, acting captain) changes this function. Captains give a phone at
-    signup; CAPTAIN_ALERT_NUMBER is only a fallback for demo data.
+    The one place that decides who gets captain alerts. Everyone gets them at once, so a HELP
+    still reaches someone if the captain is asleep, out of signal or evacuating themselves.
+    Captains give a phone at signup; CAPTAIN_ALERT_NUMBER is only a fallback for demo data.
     """
-    captain = event.group.captain
-    encrypted = getattr(captain, "phone_encrypted", None)
-    if encrypted:
-        return [decrypt_phone(encrypted)]
+    people = [event.group.captain] + [sub.user for sub in event.group.sub_captains]
+    numbers = []
+    for person in people:
+        encrypted = getattr(person, "phone_encrypted", None)
+        number = decrypt_phone(encrypted) if encrypted else None
+        if number and number not in numbers:
+            numbers.append(number)
+    if numbers:
+        return numbers
     fallback = current_app.config.get("CAPTAIN_ALERT_NUMBER")
     return [fallback] if fallback else []

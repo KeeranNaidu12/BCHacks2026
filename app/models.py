@@ -76,7 +76,7 @@ def load_user(user_id: str) -> User | None:
 
 
 class Group(db.Model):
-    """A street or neighbourhood run by one captain."""
+    """A street or neighbourhood run by one captain, optionally helped by sub-captains."""
 
     __tablename__ = "groups"
 
@@ -95,10 +95,37 @@ class Group(db.Model):
     events: Mapped[list["Event"]] = relationship(
         back_populates="group", cascade="all, delete-orphan", passive_deletes=True
     )
+    sub_captains: Mapped[list["SubCaptain"]] = relationship(
+        back_populates="group", cascade="all, delete-orphan", passive_deletes=True
+    )
 
     @validates("join_keyword")
     def _normalise_keyword(self, _key: str, value: str) -> str:
         return value.strip().upper()
+
+
+class SubCaptain(db.Model):
+    """Another captain who helps run a group, so a check-in doesn't depend on one person.
+
+    They can see the dashboard and households, start and end a check-in, mark statuses, and
+    get the same alert texts. Only the group's captain changes the group, its households or
+    its sub-captains (see require_group_access and require_group_owner in app/security.py).
+    """
+
+    __tablename__ = "sub_captains"
+    __table_args__ = (UniqueConstraint("group_id", "user_id", name="uq_sub_captains_group_user"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    group_id: Mapped[int] = mapped_column(
+        ForeignKey("groups.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    created_at: Mapped[datetime] = _created_at()
+
+    group: Mapped[Group] = relationship(back_populates="sub_captains")
+    user: Mapped[User] = relationship()
 
 
 class Household(db.Model):

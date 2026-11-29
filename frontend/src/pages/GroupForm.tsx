@@ -5,6 +5,7 @@ import { api, ApiError, FieldErrors, Group } from "../api";
 import Field from "../components/Field";
 import FormError from "../components/FormError";
 import FormPage from "../components/FormPage";
+import SubCaptains from "../components/SubCaptains";
 import { useFlash } from "../flash";
 import { useTitle } from "../useTitle";
 
@@ -106,6 +107,8 @@ export default function GroupForm() {
           {busy && !confirmingDelete ? "Saving…" : editing ? "Save changes" : "Create group"}
         </button>
       </form>
+
+      {editing && loaded && <SubCaptains groupId={id} />}
 
       {editing && loaded && (
         <section className="danger-zone" aria-labelledby="delete-heading">

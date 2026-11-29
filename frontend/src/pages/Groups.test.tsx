@@ -1,7 +1,7 @@
 // The captain's groups list, and creating, editing and deleting a group.
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "../api";
 import { loggedIn, mockApi, renderPage } from "../test/render";
@@ -79,7 +79,7 @@ describe("Edit a group", () => {
   const editPage = () => renderPage(<GroupForm />, { path: "/groups/4/edit", route: "/groups/:id/edit" });
 
   it("loads the group, saves changes and goes back to the list", async () => {
-    const api = mockApi({ ...loggedIn, "/api/groups/4": { group: oak }, "PUT /api/groups/4": { group: { ...oak, name: "Oak Ave" } } });
+    const api = mockApi({ ...loggedIn, "/api/groups/4": { group: oak }, "/api/groups/4/subcaptains": { subCaptains: [] }, "PUT /api/groups/4": { group: { ...oak, name: "Oak Ave" } } });
     editPage();
     const user = userEvent.setup();
 
@@ -93,7 +93,7 @@ describe("Edit a group", () => {
   });
 
   it("deletes the group only after confirming", async () => {
-    const api = mockApi({ ...loggedIn, "/api/groups/4": { group: oak }, "DELETE /api/groups/4": undefined });
+    const api = mockApi({ ...loggedIn, "/api/groups/4": { group: oak }, "/api/groups/4/subcaptains": { subCaptains: [] }, "DELETE /api/groups/4": undefined });
     editPage();
     const user = userEvent.setup();
 
@@ -109,7 +109,7 @@ describe("Edit a group", () => {
   });
 
   it("shows the server's reason when deleting fails", async () => {
-    mockApi({ ...loggedIn, "/api/groups/4": { group: oak }, "DELETE /api/groups/4": new ApiError(409, { error: "End the check-in first." }) });
+    mockApi({ ...loggedIn, "/api/groups/4": { group: oak }, "/api/groups/4/subcaptains": { subCaptains: [] }, "DELETE /api/groups/4": new ApiError(409, { error: "End the check-in first." }) });
     editPage();
     const user = userEvent.setup();
 
@@ -120,7 +120,7 @@ describe("Edit a group", () => {
   });
 
   it("can't delete a group while a check-in is running", async () => {
-    mockApi({ ...loggedIn, "/api/groups/3": { group: maple } });
+    mockApi({ ...loggedIn, "/api/groups/3": { group: maple }, "/api/groups/3/subcaptains": { subCaptains: [] } });
     renderPage(<GroupForm />, { path: "/groups/3/edit", route: "/groups/:id/edit" });
 
     expect(await screen.findByText(/A check-in is running/)).toBeInTheDocument();
@@ -132,5 +132,54 @@ describe("Edit a group", () => {
     editPage();
 
     expect(await screen.findByRole("alert")).toHaveTextContent("That group doesn't exist, or it isn't one of yours.");
+  });
+});
+
+
+describe("Groups a captain helps run", () => {
+  const helping = { ...oak, id: 5, name: "Birch Lane", role: "subcaptain" as const };
+
+  it("shows a sub-captain badge and Step down instead of Edit", async () => {
+    mockApi({ ...loggedIn, "/api/groups": { groups: [maple, helping] } });
+    renderPage(<Groups />, { path: "/groups" });
+
+    const card = (await screen.findByRole("heading", { name: "Birch Lane" })).closest("li") as HTMLElement;
+    expect(card).toHaveTextContent("You're a sub-captain");
+    expect(within(card).queryByRole("link", { name: "Edit Birch Lane" })).not.toBeInTheDocument();
+    expect(within(card).getByRole("link", { name: "Open dashboard" })).toBeInTheDocument();
+    const own = screen.getByRole("heading", { name: "Maple Street" }).closest("li") as HTMLElement;
+    expect(own).not.toHaveTextContent("sub-captain");
+  });
+
+  it("lets a sub-captain step down after confirming", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const api = mockApi({ ...loggedIn, "/api/groups": { groups: [helping] }, "DELETE /api/groups/5/subcaptains/1": undefined });
+    renderPage(<Groups />, { path: "/groups" });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Step down from Birch Lane" }));
+
+    expect(api).toHaveBeenCalledWith("/api/groups/5/subcaptains/1", "DELETE");
+    expect(screen.queryByRole("heading", { name: "Birch Lane" })).not.toBeInTheDocument();
+  });
+
+  it("keeps the group if the sub-captain cancels", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    const api = mockApi({ ...loggedIn, "/api/groups": { groups: [helping] } });
+    renderPage(<Groups />, { path: "/groups" });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Step down from Birch Lane" }));
+
+    expect(api).not.toHaveBeenCalledWith("/api/groups/5/subcaptains/1", "DELETE");
+    expect(screen.getByRole("heading", { name: "Birch Lane" })).toBeInTheDocument();
+  });
+
+  it("says so if stepping down fails", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    mockApi({ ...loggedIn, "/api/groups": { groups: [helping] }, "DELETE /api/groups/5/subcaptains/1": new TypeError("offline") });
+    renderPage(<Groups />, { path: "/groups" });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Step down from Birch Lane" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't step down");
   });
 });

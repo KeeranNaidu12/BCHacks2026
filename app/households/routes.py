@@ -5,7 +5,7 @@ their captain shared. Everything else here is for the group's captain only.
 Every request that changes data must send the X-CSRFToken header (see app/auth/routes.py).
 """
 from flask import Blueprint, jsonify, request
-from flask_login import login_required
+from flask_login import current_user, login_required
 from geoalchemy2 import Geometry
 from geoalchemy2.elements import WKTElement
 from sqlalchemy import cast, exists, func, select
@@ -15,7 +15,8 @@ from app.checkins import service as checkins
 from app.extensions import db, limiter
 from app.geocode import geocode
 from app.models import Contact, Event, Group, Household
-from app.security import decrypt_phone, encrypt_phone, normalise_phone, phone_hash, require_group_owner
+from app.security import (decrypt_phone, encrypt_phone, group_role, normalise_phone, phone_hash,
+                          require_group_access, require_group_owner)
 
 bp = Blueprint("households", __name__, url_prefix="/api")
 
@@ -169,13 +170,13 @@ def join():
 @bp.get("/groups/<int:group_id>/households")
 @login_required
 def list_households(group_id: int):
-    group = require_group_owner(group_id)
+    group = require_group_access(group_id)  # sub-captains need the numbers to call; only the captain edits
     rows = db.session.execute(
         select(Household, *_lat_lng_columns()).where(Household.group_id == group.id)
     ).all()
     # Sorted in Python: Postgres' collation ignores spaces, so "123 Maple" would sort before "1 Apple".
     rows = sorted(rows, key=lambda row: row[0].address.casefold())
-    return jsonify(group={"id": group.id, "name": group.name},
+    return jsonify(group={"id": group.id, "name": group.name, "role": group_role(group, current_user.id)},
                    households=[_household_json(h, lat, lng) for h, lat, lng in rows])
 
 

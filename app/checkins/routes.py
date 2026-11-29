@@ -2,7 +2,7 @@
 The dashboard reads check-in data from GET /api/groups/<id>/map (app/dashboard/routes.py).
 
 Requests that change data need the X-CSRFToken header (see frontend/src/api.ts).
-Every route checks that the logged-in user is this group's captain.
+Every route checks that the logged-in user is this group's captain or one of its sub-captains.
 """
 from flask import Blueprint, jsonify, request
 from flask_login import current_user, login_required
@@ -10,7 +10,7 @@ from flask_login import current_user, login_required
 from app.checkins import service
 from app.extensions import db
 from app.models import CheckIn, Event, Flag
-from app.security import require_group_owner
+from app.security import require_group_access
 
 bp = Blueprint("checkins", __name__, url_prefix="/api")
 
@@ -28,7 +28,7 @@ def _event_json(event: Event) -> dict:
 @bp.post("/groups/<int:group_id>/checkin")
 @login_required
 def start(group_id: int):
-    group = require_group_owner(group_id)
+    group = require_group_access(group_id)
     try:
         event = service.start_checkin(group, current_user.id)
     except service.CheckInError as exc:
@@ -40,7 +40,7 @@ def start(group_id: int):
 @login_required
 def all_clear(event_id: int):
     event = db.get_or_404(Event, event_id)
-    require_group_owner(event.group)
+    require_group_access(event.group)
     service.all_clear(event)
     return jsonify(event=_event_json(event))
 
@@ -49,7 +49,7 @@ def all_clear(event_id: int):
 @login_required
 def mark(checkin_id: int):
     checkin = db.get_or_404(CheckIn, checkin_id)
-    require_group_owner(checkin.event.group)
+    require_group_access(checkin.event.group)
     status = ((request.get_json(silent=True) or {}).get("status") or "").upper()
     try:
         service.captain_mark(checkin, status)
@@ -65,7 +65,7 @@ def mark(checkin_id: int):
 def resolve_flag(flag_id: int):
     """The captain has dealt with a resident report, so it leaves the dashboard."""
     flag = db.session.get(Flag, flag_id)
-    require_group_owner(flag.event.group_id if flag else None)  # 404 if missing or not their group
+    require_group_access(flag.event.group_id if flag else None)  # 404 if missing or not their group
     flag.resolved = True
     db.session.commit()
     return "", 204

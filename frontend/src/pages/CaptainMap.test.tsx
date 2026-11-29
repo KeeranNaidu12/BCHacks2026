@@ -148,6 +148,17 @@ describe("Captain dashboard", () => {
     expect(within(await row("101 Demo St, Kelowna")).queryByText(/AI interpreted/)).not.toBeInTheDocument();
   });
 
+  it("tells a sub-captain they're helping, and lets them run the check-in", async () => {
+    mockApi({
+      ...loggedIn, "/api/groups/3/map": { ...activeCheckIn, group: { id: 3, name: "Maple Street", role: "subcaptain" } },
+      "/api/groups/3/map/fires": fires,
+    });
+    renderDashboard();
+
+    expect(await screen.findByText("You're helping as a sub-captain")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "End check-in" })).toBeInTheDocument();
+  });
+
   it("shows warnings the AI picked out of replies", async () => {
     mockApi({ ...loggedIn, "/api/groups/3/map": activeCheckIn, "/api/groups/3/map/fires": fires });
     renderDashboard();

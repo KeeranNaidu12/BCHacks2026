@@ -4,18 +4,22 @@ Residents join a group by entering its join keyword at /join, so keywords are un
 all groups. They also can't be a word the SMS side already reacts to, so a keyword never
 gets mistaken for a reply if texting to join is added later.
 Every request that changes data must send the X-CSRFToken header (see app/auth/routes.py).
+
+Sub-captains: a captain can add other FireWatch captains to help run a group. They see it in
+their list (role "subcaptain") and can run check-ins, but only the captain edits or deletes the
+group or changes who its sub-captains are.
 """
 import re
 
 from flask import Blueprint, jsonify, request
 from flask_login import current_user, login_required
-from sqlalchemy import exists, func, select
+from sqlalchemy import exists, func, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from app.extensions import db
-from app.models import Event, Group, Household
+from app.models import Event, Group, Household, SubCaptain, User
 from app.parser import AWAY_WORDS, HELP_WORDS, SAFE_WORDS
-from app.security import require_group_owner
+from app.security import require_group_access, require_group_owner
 
 bp = Blueprint("groups", __name__, url_prefix="/api/groups")
 
@@ -46,6 +50,7 @@ def _group_json(group: Group, household_count: int, check_in_active: bool) -> di
         "householdCount": household_count,
         "checkInActive": check_in_active,
         "createdAt": group.created_at.isoformat(),
+        "role": "captain" if group.captain_id == current_user.id else "subcaptain",
     }
 
 
@@ -95,7 +100,10 @@ def _save():
 def list_groups():
     rows = db.session.execute(
         select(Group, _household_count(Group.id), _check_in_active(Group.id))
-        .where(Group.captain_id == current_user.id)
+        .where(or_(
+            Group.captain_id == current_user.id,
+            Group.id.in_(select(SubCaptain.group_id).where(SubCaptain.user_id == current_user.id)),
+        ))
         .order_by(Group.created_at, Group.id)
     ).all()
     return jsonify(groups=[_group_json(group, count, is_active) for group, count, is_active in rows])
@@ -143,5 +151,65 @@ def delete_group(group_id: int):
     if db.session.scalar(select(_check_in_active(group.id))):
         return jsonify(error="End the check-in with All clear before deleting this group."), 409
     db.session.delete(group)
+    db.session.commit()
+    return "", 204
+
+
+# ---------- Sub-captains ----------
+
+
+def _sub_captain_json(sub: SubCaptain) -> dict:
+    return {"userId": sub.user_id, "name": sub.user.name, "email": sub.user.email,
+            "addedAt": sub.created_at.isoformat()}
+
+
+@bp.get("/<int:group_id>/subcaptains")
+@login_required
+def list_sub_captains(group_id: int):
+    group = require_group_owner(group_id)
+    subs = sorted(group.sub_captains, key=lambda sub: sub.user.name.casefold())
+    return jsonify(subCaptains=[_sub_captain_json(sub) for sub in subs])
+
+
+@bp.post("/<int:group_id>/subcaptains")
+@login_required
+def add_sub_captain(group_id: int):
+    """Add another FireWatch captain by email. They need an account first."""
+    group = require_group_owner(group_id)
+    email = (request.get_json(silent=True) or {}).get("email")
+    email = email.strip().lower() if isinstance(email, str) else ""
+    if "@" not in email:
+        return jsonify(errors={"email": ["Enter their email address."]}), 400
+    user = db.session.scalar(select(User).where(User.email == email))
+    if user is None:
+        return jsonify(errors={"email": [
+            "No FireWatch captain has that email. Ask them to sign up first, then add them."]}), 400
+    if user.id == group.captain_id:
+        return jsonify(errors={"email": ["That's you: you're already this group's captain."]}), 400
+    if any(sub.user_id == user.id for sub in group.sub_captains):
+        return jsonify(errors={"email": ["They're already a sub-captain of this group."]}), 400
+    sub = SubCaptain(group=group, user=user)
+    db.session.add(sub)
+    try:
+        db.session.commit()
+    except IntegrityError:  # added twice at the same moment
+        db.session.rollback()
+        return jsonify(errors={"email": ["They're already a sub-captain of this group."]}), 400
+    return jsonify(subCaptain=_sub_captain_json(sub)), 201
+
+
+@bp.delete("/<int:group_id>/subcaptains/<int:user_id>")
+@login_required
+def remove_sub_captain(group_id: int, user_id: int):
+    """The captain removes a sub-captain, or a sub-captain steps down themselves."""
+    group = require_group_access(group_id)
+    if group.captain_id != current_user.id and user_id != current_user.id:
+        return jsonify(error="Not found."), 404
+    sub = db.session.scalar(
+        select(SubCaptain).where(SubCaptain.group_id == group.id, SubCaptain.user_id == user_id)
+    )
+    if sub is None:
+        return jsonify(error="Not found."), 404
+    db.session.delete(sub)
     db.session.commit()
     return "", 204
