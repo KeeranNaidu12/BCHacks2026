@@ -1,5 +1,7 @@
 import unittest
+from dataclasses import replace
 from datetime import datetime
+from math import sqrt
 
 from simulation import EvacuationPlanner, WildfireSimulation
 
@@ -59,3 +61,41 @@ class EvacuationPlannerTests(unittest.TestCase):
             EvacuationPlanner(self.wildfire, [])
         with self.assertRaisesRegex(ValueError, "distinct grid cells"):
             EvacuationPlanner(self.wildfire, [(0.0009, 0), (0.00091, 0)])
+
+    def test_reports_distance_along_a_diagonal_and_travel_time_at_car_speed(self):
+        wildfire = replace(self.wildfire, speed_m_per_hour=0)
+        planner = EvacuationPlanner(wildfire, [(0.0018, 0.0009)], travel_speed_m_per_hour=40000, seed=42)
+
+        leg, = planner.plan(packing_minutes=12)
+
+        self.assertEqual(leg.route.cells, ((1, 0), (2, 1)))
+        self.assertAlmostEqual(leg.distance_km, sqrt(2) / 10)
+        self.assertAlmostEqual(leg.route.travel_minutes, 60 * (sqrt(2) / 10) / 40)
+        self.assertEqual((leg.minute, leg.packing_minutes, leg.requested_packing_minutes), (12, 12, 12))
+
+    def test_caps_packing_when_fire_approaches_the_starting_cell(self):
+        planner = EvacuationPlanner(self.wildfire, [self.destinations[1]], wait_minutes=10, seed=42)
+
+        first = planner.plan(packing_minutes=40)[0]
+
+        self.assertAlmostEqual(first.packing_minutes, 27.5)
+        self.assertAlmostEqual(first.minute, 27.5)
+        self.assertEqual(first.requested_packing_minutes, 40)
+        self.assertAlmostEqual(first.route.minimum_buffer_minutes, planner.warning_minutes)
+
+    def test_skips_packing_if_the_same_wind_trials_show_a_drop_in_clearance(self):
+        planner = EvacuationPlanner(
+            self.wildfire, [self.destinations[1]], probability_trials=17, wait_minutes=10, seed=42,
+        )
+        delayed = planner.plan(departure_minute=25)[0]
+        first = planner.plan(packing_minutes=25)[0]
+
+        self.assertEqual(first.selected_score.route_passes, 17)
+        self.assertLess(delayed.selected_score.route_passes, 17)
+        self.assertEqual((first.minute, first.packing_minutes, first.requested_packing_minutes), (0, 0, 25))
+
+    def test_invalid_packing_time_is_rejected(self):
+        planner = EvacuationPlanner(self.wildfire, self.destinations)
+        for invalid in (-1, float("inf"), float("nan")):
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "Packing time"):
+                planner.plan(packing_minutes=invalid)
