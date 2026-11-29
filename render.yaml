@@ -3,7 +3,7 @@
 # typed in once in the dashboard and never committed.
 services:
   - type: web
-    name: rollcall
+    name: firewatch
     runtime: docker
     dockerfilePath: ./Dockerfile.render
     # free sleeps after 15 idle minutes, and the first request then takes about a minute,
@@ -13,12 +13,12 @@ services:
     envVars:
       - key: DATABASE_URL
         fromDatabase:
-          name: rollcall-db
+          name: firewatch-db
           property: connectionString
       - key: REDIS_URL
         fromService:
           type: keyvalue
-          name: rollcall-kv
+          name: firewatch-kv
           property: connectionString
       - key: SECRET_KEY
         generateValue: true
@@ -50,12 +50,12 @@ services:
         sync: false
 
   - type: keyvalue
-    name: rollcall-kv
+    name: firewatch-kv
     plan: free  # only used for rate limits, so losing it on a restart is fine
     ipAllowList: []  # only reachable from our own Render services
 
 databases:
-  - name: rollcall-db
+  - name: firewatch-db
     plan: free  # free databases expire after 30 days
-    databaseName: rollcall
-    user: rollcall
+    databaseName: firewatch
+    user: firewatch
