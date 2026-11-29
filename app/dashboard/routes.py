@@ -1,5 +1,5 @@
 from pathlib import Path
-from flask import Blueprint, render_template, current_app
+from flask import Blueprint, current_app, redirect, render_template, url_for
 
 bp = Blueprint('dashboard', __name__)
 
@@ -8,12 +8,14 @@ def home():
     return render_template('dashboard/home.html')
 
 @bp.get('/preview/login')
-def login():
-    return render_template('auth/login.html')
+def preview_login():
+    """Old design-preview address; the real page lives at /login."""
+    return redirect(url_for('auth.login'), code=301)
 
 @bp.get('/preview/signup')
-def signup():
-    return render_template('auth/signup.html')
+def preview_signup():
+    """Old design-preview address; the real page lives at /signup."""
+    return redirect(url_for('auth.signup'), code=301)
 
 @bp.get('/preview/join')
 def join():

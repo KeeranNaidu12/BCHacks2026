@@ -47,7 +47,11 @@ class User(UserMixin, db.Model):
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     email: Mapped[str] = mapped_column(String(254), unique=True, nullable=False)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
     password_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    # Captain's own phone, for escalation alerts. Encrypted; looked up by keyed hash.
+    phone_encrypted: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    phone_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
     created_at: Mapped[datetime] = _created_at()
 
     groups: Mapped[list["Group"]] = relationship(back_populates="captain")
@@ -55,6 +59,10 @@ class User(UserMixin, db.Model):
     @validates("email")
     def _normalise_email(self, _key: str, value: str) -> str:
         return value.strip().lower()
+
+    @validates("name")
+    def _normalise_name(self, _key: str, value: str) -> str:
+        return " ".join(value.split())
 
     def set_password(self, password: str) -> None:
         self.password_hash = generate_password_hash(password)
