@@ -18,8 +18,7 @@ bp = Blueprint("checkins", __name__, url_prefix="/api")
 _PRIORITY = {"HELP": 0, "NO_REPLY": 2, "UNCLEAR": 3, "AWAY": 4, "SAFE": 5}
 
 
-def _require_captain(group: Group) -> None:
-    # TODO: swap for A's require_group_captain() when captains move to their own table.
+def require_group_owner(group: Group) -> None:
     if group.captain_id != current_user.id:
         abort(404)  # 404, not 403: don't confirm the group exists
 
@@ -45,7 +44,7 @@ def _rank(status: str, has_priority_needs: bool) -> int:
 def current(group_id: int):
     """The active check-in for the dashboard: summary, map points and priority list."""
     group = db.get_or_404(Group, group_id)
-    _require_captain(group)
+    require_group_owner(group)
     event = service.active_event(group.id)
     if event is None:
         return jsonify(event=None)
@@ -89,7 +88,7 @@ def current(group_id: int):
 @login_required
 def start(group_id: int):
     group = db.get_or_404(Group, group_id)
-    _require_captain(group)
+    require_group_owner(group)
     try:
         event = service.start_checkin(group, current_user.id)
     except service.CheckInError as exc:
@@ -101,7 +100,7 @@ def start(group_id: int):
 @login_required
 def all_clear(event_id: int):
     event = db.get_or_404(Event, event_id)
-    _require_captain(event.group)
+    require_group_owner(event.group)
     service.all_clear(event)
     return jsonify(event=_event_json(event))
 
@@ -110,7 +109,7 @@ def all_clear(event_id: int):
 @login_required
 def mark(checkin_id: int):
     checkin = db.get_or_404(CheckIn, checkin_id)
-    _require_captain(checkin.event.group)
+    require_group_owner(checkin.event.group)
     status = ((request.get_json(silent=True) or {}).get("status") or "").upper()
     try:
         service.captain_mark(checkin, status)
