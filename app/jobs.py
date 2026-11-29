@@ -23,8 +23,9 @@ WAITING = ("NO_REPLY", "UNCLEAR")
 # ---------- Sending ----------
 
 
-def send_next() -> bool:
-    """Send the oldest queued text. Returns False when the queue is empty.
+def send_next() -> str | None:
+    """Send the oldest queued text. Returns its new status ('sent', 'failed' or 'skipped'),
+    or None when the queue is empty.
 
     FOR UPDATE SKIP LOCKED lets several workers share the queue without double-sending.
     """
@@ -37,7 +38,7 @@ def send_next() -> bool:
     )
     if msg is None:
         db.session.rollback()
-        return False
+        return None
 
     if msg.contact is not None:
         recipients = [] if msg.contact.opted_out else [decrypt_phone(msg.contact.phone_encrypted)]
@@ -56,14 +57,18 @@ def send_next() -> bool:
             log.warning("Send failed for message %s: %s", msg.id, exc)
             msg.delivery_status = "failed"
     db.session.commit()
-    return True
+    return msg.delivery_status
 
 
-def send_pending(limit: int = 50) -> int:
-    sent = 0
-    while sent < limit and send_next():
-        sent += 1
-    return sent
+def send_pending(limit: int = 50) -> dict[str, int]:
+    """Work through the queue. Returns how many texts ended up sent, failed or skipped."""
+    counts = {"sent": 0, "failed": 0, "skipped": 0}
+    for _ in range(limit):
+        status = send_next()
+        if status is None:
+            break
+        counts[status] = counts.get(status, 0) + 1
+    return counts
 
 
 # ---------- Escalation ----------

@@ -9,7 +9,7 @@ from twilio.twiml.messaging_response import MessagingResponse
 from app.checkins import service
 from app.extensions import csrf, db, limiter
 from app.models import Contact, Message
-from app.parser import parse_reply
+from app.parser import ParseResult, parse_reply
 from app.security import normalise_phone, phone_hash
 from app.sms import copy, get_provider
 
@@ -46,6 +46,10 @@ def inbound():
     sid = request.form.get("MessageSid") or None
     body = (request.form.get("Body") or "")[:1600]
     opt_out_type = (request.form.get("OptOutType") or "").upper()
+    # Twilio's HELP keywords (Advanced Opt-Out). Twilio has already texted its HELP reply,
+    # so we must not send a second one, and the household is asking for help whatever the
+    # exact word was (a custom keyword like "info" wouldn't parse as HELP).
+    twilio_help = opt_out_type == "HELP"
 
     # 2. Twilio retries on timeouts; don't record the same reply twice.
     if sid and db.session.scalar(select(Message.id).where(Message.twilio_sid == sid)):
@@ -67,7 +71,7 @@ def inbound():
     household = contact.household
     event = service.active_event(household.group_id)
     if event is None:
-        return _twiml(copy.no_active_checkin())
+        return _twiml(None if twilio_help else copy.no_active_checkin())
 
     db.session.add(
         Message(event=event, contact=contact, direction="in", body=body,
@@ -75,7 +79,7 @@ def inbound():
     )
 
     # 4. Parse and update the check-in. The AI parser will take UNCLEAR replies later.
-    result = parse_reply(body)
+    result = ParseResult("HELP", True) if twilio_help else parse_reply(body)
     checkin = service.get_checkin(event, household.id)
     if result.status == "UNCLEAR":
         checkin.raw_text = body
@@ -92,5 +96,4 @@ def inbound():
         db.session.rollback()
         return _twiml()
 
-    # A bare HELP also triggers Twilio's own canned HELP reply (see docs/sms-setup.md).
-    return _twiml(reply)
+    return _twiml(None if twilio_help else reply)

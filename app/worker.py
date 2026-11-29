@@ -17,6 +17,8 @@ log = logging.getLogger("rollcall.worker")
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
+    # The Twilio library logs every request's headers at INFO; keep only its warnings.
+    logging.getLogger("twilio.http_client").setLevel(logging.WARNING)
     app = create_app()
     poll = app.config["WORKER_POLL_SECONDS"]
     with app.app_context():
@@ -24,9 +26,10 @@ def main() -> None:
         next_purge = 0.0  # purge once at start-up, then hourly
         while True:
             try:
-                sent = send_pending()
-                if sent:
-                    log.info("Sent %d text(s)", sent)
+                counts = send_pending()
+                if any(counts.values()):
+                    log.info("Texts: %d sent, %d failed, %d skipped",
+                             counts["sent"], counts["failed"], counts["skipped"])
                 run_escalation()
                 if time.monotonic() >= next_purge:
                     next_purge = time.monotonic() + PURGE_EVERY_SECONDS
