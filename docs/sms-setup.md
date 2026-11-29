@@ -82,12 +82,15 @@ The keyword parser handles "SAFE", "help", "not home". The worker then sends eve
 that isn't a single bare keyword to an AI model (`app/ai_parser.py`), with the prompt from
 `app/ai_prompt.py`. The rules are in code, not the prompt:
 
-- A reply the keywords understood keeps its status. The AI only adds **flags**, e.g.
-  "Mrs Dubois next door, no ride", which appear in `GET /api/groups/<id>/map` as `flags`.
+- The AI can make a reply **more** urgent, never less: it never lowers a HELP, can raise a
+  keyword SAFE / AWAY to HELP, and turns a SAFE it can't confirm into UNCLEAR for the captain.
 - An UNCLEAR reply becomes HELP if the AI says so, or SAFE / AWAY only with confidence
   of at least `AI_MIN_CONFIDENCE` (0.8). Otherwise it stays UNCLEAR for the captain.
+- Flags (e.g. "Mrs Dubois next door, no ride") appear in `GET /api/groups/<id>/map` as `flags`.
 - Only the reply text goes to the model. If the model fails, the reply is retried up to
   3 times, then left for the captain. Nothing else changes.
+
+The full table of rules is in the [project README](../README.md#how-a-reply-is-read).
 
 Turn it on in `.env`:
 
