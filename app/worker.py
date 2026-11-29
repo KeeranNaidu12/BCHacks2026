@@ -1,6 +1,7 @@
 """The background worker. Run it next to Flask:  python -m app.worker
 
-Each tick: send every queued text, then check for reminders and captain alerts.
+Each tick: send every queued text, check for reminders and captain alerts, then let
+the AI read new free-text replies (app/ai_parser.py, off unless AI_PROVIDER is set).
 About once an hour it also deletes expired emergency data (app/retention.py).
 Safe to run more than one copy (rows are claimed with SKIP LOCKED).
 """
@@ -9,6 +10,7 @@ import time
 
 from app import create_app
 from app.extensions import db
+from app.ai_parser import run_ai_parser
 from app.jobs import run_escalation, send_pending
 from app.retention import PURGE_EVERY_SECONDS, purge_expired
 
@@ -31,6 +33,9 @@ def main() -> None:
                     log.info("Texts: %d sent, %d failed, %d skipped",
                              counts["sent"], counts["failed"], counts["skipped"])
                 run_escalation()
+                read = run_ai_parser()
+                if read:
+                    log.info("AI read %d repl%s", read, "y" if read == 1 else "ies")
                 if time.monotonic() >= next_purge:
                     next_purge = time.monotonic() + PURGE_EVERY_SECONDS
                     purged = purge_expired()

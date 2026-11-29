@@ -2,7 +2,7 @@
 import logging
 
 from flask import Blueprint, Response, abort, request
-from sqlalchemy import select
+from sqlalchemy import null, select
 from sqlalchemy.exc import IntegrityError
 from twilio.twiml.messaging_response import MessagingResponse
 
@@ -78,9 +78,10 @@ def inbound():
                 twilio_sid=sid, delivery_status="received")
     )
 
-    # 4. Parse and update the check-in. The AI parser will take UNCLEAR replies later.
+    # 4. Parse with keywords and update the check-in. The worker's AI parser reads it next.
     result = ParseResult("HELP", True) if twilio_help else parse_reply(body)
     checkin = service.get_checkin(event, household.id)
+    checkin.ai_flags = null()  # a new reply: let the AI parser read it (SQL NULL, not JSON null)
     if result.status == "UNCLEAR":
         checkin.raw_text = body
         if checkin.status == "NO_REPLY":
