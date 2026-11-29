@@ -22,7 +22,7 @@ def reminder(group: str) -> str:
 
 
 def unclear() -> str:
-    return f"FireWatch: sorry, we didn't understand. {REPLY_OPTIONS}"
+    return f"FireWatch: got it, your captain will see your message. If you can, reply SAFE, HELP or AWAY (not home)."
 
 
 ACK_STATUSES = ("SAFE", "HELP", "AWAY")
