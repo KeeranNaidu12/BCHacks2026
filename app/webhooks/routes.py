@@ -6,9 +6,10 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from twilio.twiml.messaging_response import MessagingResponse
 
+from app.ai_parser import combine, read_reply
 from app.checkins import service
 from app.extensions import csrf, db, limiter
-from app.models import Contact, Message
+from app.models import Contact, Flag, Message
 from app.parser import parse_reply
 from app.security import normalise_phone, phone_hash
 from app.sms import copy, get_provider

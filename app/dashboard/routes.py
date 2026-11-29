@@ -51,7 +51,11 @@ def snapshot(group_id):
         geometry = db.session.scalar(select(func.ST_AsGeoJSON(cast(event.order_polygon, Geometry(geometry_type='MULTIPOLYGON',srid=4326)))))
         polygon = json.loads(geometry) if geometry else None
     counts = {s:sum(h['status']==s for h in homes) for s in rank}
-    return _response(group={'id':group.id,'name':group.name}, center=_center(rows), households=homes, counts=counts,
+    # Warnings the AI reply reader picked out of replies (neighbours at risk, pets left behind).
+    addresses = {h.id: h.address for h,_,_ in rows}
+    flags = [dict(id=f.id, kind=f.kind, text=f.text, reportedBy=addresses.get(f.reported_by_household_id))
+             for f in sorted(event.flags, key=lambda f: f.id) if not f.resolved] if event else []
+    return _response(group={'id':group.id,'name':group.name}, center=_center(rows), households=homes, counts=counts, flags=flags,
                      event={'id':event.id,'source':event.source,'startedAt':event.started_at.isoformat()} if event else None, orderPolygon=polygon)
 
 
