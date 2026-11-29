@@ -1,0 +1,61 @@
+# Render Blueprint: one web service (API + React + worker), Postgres with PostGIS, and Key Value.
+# In the Render dashboard: New > Blueprint, pick this repo. Values marked `sync: false` are
+# typed in once in the dashboard and never committed.
+services:
+  - type: web
+    name: rollcall
+    runtime: docker
+    dockerfilePath: ./Dockerfile.render
+    # free sleeps after 15 idle minutes, and the first request then takes about a minute,
+    # longer than Twilio waits. Switch to starter for demo day.
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: rollcall-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: rollcall-kv
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+      - key: PHONE_HASH_KEY
+        generateValue: true
+      # A Fernet key. Generate it once and never change it, or stored phone numbers can't be read:
+      # python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+      - key: PHONE_ENC_KEY
+        sync: false
+      - key: TRUST_PROXY
+        value: "true"  # Render's proxy; needed for Twilio signature checks and secure cookies
+      - key: SESSION_COOKIE_SECURE
+        value: "true"
+      - key: GEOCODER
+        value: bc
+      # "mock" until Twilio is set up, then "twilio"
+      - key: SMS_PROVIDER
+        value: mock
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_FROM_NUMBER
+        sync: false
+      # "none" until GROQ_API_KEY is set, then "groq"
+      - key: AI_PROVIDER
+        value: none
+      - key: GROQ_API_KEY
+        sync: false
+
+  - type: keyvalue
+    name: rollcall-kv
+    plan: free  # only used for rate limits, so losing it on a restart is fine
+    ipAllowList: []  # only reachable from our own Render services
+
+databases:
+  - name: rollcall-db
+    plan: free  # free databases expire after 30 days
+    databaseName: rollcall
+    user: rollcall
