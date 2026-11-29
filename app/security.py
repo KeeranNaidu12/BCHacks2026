@@ -1,4 +1,4 @@
-"""Phone number protection: normalise, encrypt for storage, hash for lookup.
+"""Phone number protection and group ownership checks.
 
 Numbers are stored Fernet-encrypted (PHONE_ENC_KEY) and found by an HMAC-SHA256
 of the E.164 form (PHONE_HASH_KEY), so we never decrypt to search.
@@ -8,7 +8,27 @@ import hmac
 import re
 
 from cryptography.fernet import Fernet
-from flask import current_app
+from flask import abort, current_app, make_response
+from flask_login import current_user
+
+from app.extensions import db, login_manager
+from app.models import Group
+
+
+def require_group_owner(group: Group | int | None) -> Group:
+    """Return the group if the logged-in captain runs it. Otherwise stop the request.
+
+    Pass a Group (for example event.group) or a group id.
+    Not logged in: 401. Missing group or someone else's group: 404, not 403,
+    so we never confirm that another captain's group exists.
+    """
+    if not current_user.is_authenticated:
+        abort(make_response(login_manager.unauthorized()))
+    if isinstance(group, int):
+        group = db.session.get(Group, group)
+    if group is None or group.captain_id != current_user.id:
+        abort(404)
+    return group
 
 
 def normalise_phone(raw: str) -> str:

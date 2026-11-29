@@ -1,20 +1,15 @@
 """Captain signup, login, logout and profile through the JSON API.
 
-Needs a Postgres test database (the models use PostGIS):
-    TEST_DATABASE_URL=postgresql+psycopg://rollcall:...@localhost:5432/rollcall_test
+Database tests need TEST_DATABASE_URL (see tests/conftest.py).
 """
-import os
 import unittest
 
-from sqlalchemy import select, text
+from sqlalchemy import select
 
-from app import create_app
 from app.extensions import db
 from app.models import User
 from app.security import decrypt_phone, normalise_phone, phone_hash
-
-TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
-PASSWORD = "correct horse battery"
+from conftest import PASSWORD, DatabaseTestCase
 
 
 class NormalisePhoneTests(unittest.TestCase):
@@ -32,34 +27,7 @@ class NormalisePhoneTests(unittest.TestCase):
                 normalise_phone(raw)
 
 
-@unittest.skipUnless(TEST_DATABASE_URL, "set TEST_DATABASE_URL to run database tests")
-class AuthApiTests(unittest.TestCase):
-    def setUp(self):
-        self.app = create_app({
-            "SQLALCHEMY_DATABASE_URI": TEST_DATABASE_URL,
-            "WTF_CSRF_ENABLED": False,
-            "RATELIMIT_ENABLED": False,
-        })
-        with self.app.app_context():
-            db.session.execute(text("CREATE EXTENSION IF NOT EXISTS postgis"))
-            db.session.commit()
-            db.drop_all()
-            db.create_all()
-        self.client = self.app.test_client()
-
-    def tearDown(self):
-        with self.app.app_context():
-            db.session.remove()
-            db.drop_all()
-
-    def signup(self, email="captain@example.com", phone="250-555-0123", password=PASSWORD, name="Sam Rivera"):
-        return self.client.post(
-            "/api/signup", json={"name": name, "email": email, "phone": phone, "password": password}
-        )
-
-    def login(self, email="captain@example.com", password=PASSWORD):
-        return self.client.post("/api/login", json={"email": email, "password": password})
-
+class AuthApiTests(DatabaseTestCase):
     def test_signup_creates_captain_with_encrypted_phone(self):
         response = self.signup(email="  Captain@Example.com ")
         self.assertEqual(response.status_code, 201)
@@ -78,7 +46,7 @@ class AuthApiTests(unittest.TestCase):
 
     def test_signup_rejects_duplicate_email_and_phone(self):
         self.signup()
-        self.client.post("/api/logout")
+        self.logout()
         email_taken = self.signup(phone="250-555-0199")
         phone_taken = self.signup(email="other@example.com")
         self.assertEqual(email_taken.status_code, 400)
@@ -92,7 +60,7 @@ class AuthApiTests(unittest.TestCase):
 
     def test_login_wrong_password_and_unknown_email_get_same_message(self):
         self.signup()
-        self.client.post("/api/logout")
+        self.logout()
         wrong = self.login(password="nope")
         unknown = self.login(email="nobody@example.com", password="nope")
         self.assertEqual((wrong.status_code, unknown.status_code), (401, 401))
@@ -101,15 +69,15 @@ class AuthApiTests(unittest.TestCase):
 
     def test_login_then_logout(self):
         self.signup()
-        self.client.post("/api/logout")
+        self.logout()
         self.assertIsNone(self.client.get("/api/me").get_json()["user"])
         self.assertEqual(self.login().status_code, 200)
         self.assertEqual(self.client.get("/api/me").get_json()["user"]["email"], "captain@example.com")
-        self.assertEqual(self.client.post("/api/logout").status_code, 204)
+        self.assertEqual(self.logout().status_code, 204)
         self.assertIsNone(self.client.get("/api/me").get_json()["user"])
 
     def test_logout_and_account_require_login(self):
-        self.assertEqual(self.client.post("/api/logout").status_code, 401)
+        self.assertEqual(self.logout().status_code, 401)
         response = self.client.get("/api/account")
         self.assertEqual(response.status_code, 401)
         self.assertEqual(response.get_json()["error"], "Log in to continue.")
@@ -129,7 +97,7 @@ class AuthApiTests(unittest.TestCase):
 
     def test_account_rejects_another_captains_phone(self):
         self.signup(email="other@example.com", phone="604-555-0100", name="Other")
-        self.client.post("/api/logout")
+        self.logout()
         self.signup()
         response = self.client.put("/api/account", json={"name": "Sam Rivera", "phone": "604-555-0100"})
         self.assertEqual(response.status_code, 400)

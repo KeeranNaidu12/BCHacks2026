@@ -34,6 +34,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             <Link to="/#how-it-works">How it works</Link>
             {user ? (
               <>
+                <Link to="/groups">My groups</Link>
                 <Link className="nav-user" to="/account">
                   {user.name}
                 </Link>
