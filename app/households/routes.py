@@ -26,7 +26,8 @@ NEEDS = {
     "hasPets": "has_pets",
     "needsMedicalEquipment": "needs_medical_equipment",
 }
-_PHONE_TAKEN = "This phone number is already signed up. Ask your captain to update your details."
+# Neutral on purpose: never confirm whether a number is already enrolled.
+_PHONE_TAKEN = "We couldn't sign up this number. If you've joined before, ask your captain to update your details."
 
 
 # ---------- Shared helpers ----------

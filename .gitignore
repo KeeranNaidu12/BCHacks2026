@@ -18,3 +18,6 @@ venv/
 # Frontend
 frontend/node_modules/
 frontend/dist/
+
+# Vite dependency cache (changes every run)
+frontend/.vite/

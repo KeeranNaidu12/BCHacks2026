@@ -63,7 +63,9 @@ class JoinTests(DatabaseTestCase):
         self.join_group()
         again = self.join_group(address="9 Other Rd")
         self.assertEqual(again.status_code, 400)
-        self.assertIn("already signed up", again.get_json()["errors"]["phone"][0])
+        message = again.get_json()["errors"]["phone"][0]
+        self.assertIn("couldn't sign up this number", message)
+        self.assertNotIn("already", message)  # don't confirm the number is enrolled
 
     def test_backup_phone_can_be_shared_but_not_equal_main(self):
         self.assertEqual(self.join_group(phone="250-555-0201", backupPhone="250-555-0299").status_code, 201)
