@@ -75,17 +75,24 @@ def inbound():
                 twilio_sid=sid, delivery_status="received")
     )
 
-    # 4. Parse and update the check-in. The AI parser will take UNCLEAR replies later.
+    # 4. Parse and update the check-in. Keywords first; if they weren't sure, the AI reads it too.
+    #    The AI can settle UNCLEAR or raise to HELP, never lower HELP (see combine in app/ai_parser.py).
     result = parse_reply(body)
+    reading = read_reply(body) if not result.confident else None
+    status, parsed_by = combine(result.status, reading)
     checkin = service.get_checkin(event, household.id)
-    if result.status == "UNCLEAR":
+    if reading is not None:
+        checkin.ai_flags = reading.as_json()
+        for flag in reading.flags:
+            db.session.add(Flag(event=event, reported_by_household_id=household.id, kind=flag.kind, text=flag.text))
+    if status == "UNCLEAR":
         checkin.raw_text = body
         if checkin.status == "NO_REPLY":
             checkin.status = "UNCLEAR"  # they replied, but we don't know what it means
         reply = copy.unclear()
     else:
-        service.set_status(checkin, result.status, parsed_by="keyword", raw_text=body)
-        reply = copy.ack(result.status)
+        service.set_status(checkin, status, parsed_by=parsed_by, raw_text=body)
+        reply = copy.ack(status)
 
     try:
         db.session.commit()
