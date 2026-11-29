@@ -57,6 +57,7 @@ export default function Groups() {
                 </p>
               </div>
               <div className="actions">
+                <Link className="button primary" to={`/groups/${group.id}/dashboard`}>Open dashboard</Link>
                 <Link className="button primary" to={`/groups/${group.id}/households`}
                   aria-label={`Households in ${group.name}`}>
                   Households
