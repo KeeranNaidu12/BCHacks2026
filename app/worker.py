@@ -1,0 +1,35 @@
+"""The background worker. Run it next to Flask:  python -m app.worker
+
+Each tick: send every queued text, then check for reminders and captain alerts.
+Safe to run more than one copy (rows are claimed with SKIP LOCKED).
+"""
+import logging
+import time
+
+from app import create_app
+from app.extensions import db
+from app.jobs import run_escalation, send_pending
+
+log = logging.getLogger("rollcall.worker")
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
+    app = create_app()
+    poll = app.config["WORKER_POLL_SECONDS"]
+    with app.app_context():
+        log.info("Worker started: provider=%s, polling every %ss", app.config["SMS_PROVIDER"], poll)
+        while True:
+            try:
+                sent = send_pending()
+                if sent:
+                    log.info("Sent %d text(s)", sent)
+                run_escalation()
+            except Exception:
+                log.exception("Worker tick failed; retrying")
+                db.session.rollback()
+            time.sleep(poll)
+
+
+if __name__ == "__main__":
+    main()
