@@ -1,4 +1,0 @@
-{% extends "base.html" %}
-{% from "_form.html" import field %}
-{% block title %}Welcome back. | Roll Call{% endblock %}
-{% block content %}<main class="form-page"><section class="form-panel"><p class="eyebrow">Community first</p><h1>Welcome back.</h1><p>Sign in to your neighbourhood captain account.</p><form class="form" method="post" novalidate>{{ form.hidden_tag() }}{{ field(form.email, autocomplete="email", required=true, autofocus=true) }}{{ field(form.password, autocomplete="current-password", required=true) }}<label class="check">{{ form.remember() }} {{ form.remember.label.text }}</label><button type="submit" class="button primary">Log in</button></form><p class="form-alt">New to Roll Call? <a href="{{ url_for('auth.signup') }}">Create an account</a></p></section><div class="form-art">{% include "_landscape.html" %}</div></main>{% endblock %}

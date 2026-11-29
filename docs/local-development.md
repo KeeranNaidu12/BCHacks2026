@@ -44,6 +44,50 @@ Run these commands from the repository root in PowerShell.
 
 If the database connection fails on the first run, check `docker compose logs db` and retry the initialization once the database is ready. The `--reset` option drops tables; don't use it against a shared database.
 
+## Run the React frontend
+
+The captain website is a React + TypeScript app in `frontend/`. It needs Node.js 20 or newer.
+
+**While developing** (live reload), run Flask and the React dev server side by side:
+
+```bash
+# terminal 1: Flask API on :5000
+set -a; source .env; set +a
+flask --app wsgi run --debug
+
+# terminal 2: React on :5173 (forwards /api calls to Flask)
+cd frontend
+npm install        # first time only
+npm run dev
+```
+
+Open http://127.0.0.1:5173.
+
+**To serve everything from Flask** (like the deployed site), build once and open http://127.0.0.1:5000:
+
+```bash
+cd frontend && npm run build
+```
+
+`npm run build` also type-checks the code. The build output (`frontend/dist/`) is not committed.
+
+## Run the tests
+
+The tests use a separate database, so they never touch your local data. Create it once, after `docker compose up -d`:
+
+```bash
+docker compose exec db createdb -U rollcall rollcall_test
+```
+
+Set `TEST_DATABASE_URL` in `.env` (see `.env.example`), then run:
+
+```bash
+set -a; source .env; set +a
+python -m unittest discover tests
+```
+
+Without `TEST_DATABASE_URL`, the database tests are skipped rather than failed.
+
 ## Run the simulation separately
 
 The simulation doesn't need the database, Flask, or Twilio. See the [wildfire simulation guide](wildfire-simulation.md) for its requirements and commands.
