@@ -5,6 +5,7 @@
 | Guide | Start here if you want to… |
 | --- | --- |
 | [Local development](local-development.md) | Start PostGIS, initialize the schema, and open the Flask landing page. |
+| [SMS setup](sms-setup.md) | How texts go out and replies come back, the AI reader's rules, Twilio and the HELP keyword. |
 | [Wildfire simulation](wildfire-simulation.md) | Run a one-fire or multi-fire demo, replay recorded ignition locations, or import the simulation in Python. |
 
 ## What a reply means
