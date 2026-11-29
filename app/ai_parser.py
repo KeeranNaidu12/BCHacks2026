@@ -4,8 +4,10 @@ The AI only reads. It never sends a text, never starts or ends a check-in, and n
 makes a reply less urgent. The rules that guarantee that live here in code, not in the
 prompt (the prompt itself is app/ai_prompt.py, owned by the data scientist):
 
-* Replies the keywords already understood (SAFE / HELP / AWAY) keep their status.
-  The AI can only add flags, like "Mrs Dubois next door has no ride".
+* The AI never lowers a HELP. It can raise a keyword SAFE / AWAY to HELP ("fine but
+  can't find my insulin"), and turns a keyword SAFE into UNCLEAR when it can't tell, so
+  the captain looks at it. Otherwise the keyword reading stands. It can also add flags,
+  like "Mrs Dubois next door has no ride".
 * UNCLEAR replies take the AI's status only if it's HELP, or SAFE / AWAY with high
   confidence. Anything else stays UNCLEAR for the captain to judge.
 * Only the reply text is sent to the model: never phone numbers, names or addresses.
@@ -119,7 +121,8 @@ class AIProvider(ABC):
 class GroqProvider(AIProvider):
     name = "groq"
 
-    def __init__(self, api_key: str, model: str, timeout: float = 15):
+    def __init__(self, api_key: str, model: str, timeout: float = 6):
+        # Short: the worker holds row locks during the call, and the webhook waits on them.
         if not api_key:
             raise RuntimeError("AI_PROVIDER=groq needs GROQ_API_KEY. See .env.example.")
         self.api_key, self.model, self.timeout = api_key, model, timeout
@@ -254,7 +257,7 @@ def run_ai_parser(limit: int = 5, provider: AIProvider | None = None, build_mess
             "provider": provider.name,
         }
         if new_status != checkin.status:
-            # The keyword parser's status was UNCLEAR. set_status also alerts the captain on HELP.
+            # See decide_status for when the AI may change a status. set_status alerts the captain on HELP.
             service.set_status(checkin, new_status, parsed_by="ai")
         for flag in answer.flags:
             db.session.add(Flag(event_id=checkin.event_id, reported_by_household_id=checkin.household_id,
