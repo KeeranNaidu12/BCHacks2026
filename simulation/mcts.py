@@ -1,7 +1,8 @@
 from bisect import bisect_right
 from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
-from math import hypot, isfinite, log, sqrt
+from itertools import pairwise
+from math import dist, hypot, isfinite, log, sqrt
 from random import Random
 
 from .entities import EvacuationSimulation, MCTSNode
@@ -18,6 +19,9 @@ class RoutePlan:
     @property
     def travel_minutes(self) -> float:
         return 60 * (self.arrival_hours[-1] - self.arrival_hours[0])
+
+    def distance_km(self, cell_size_m: float) -> float:
+        return cell_size_m / 1000 * sum(dist(start, end) for start, end in pairwise(self.cells))
 
     def crossing_checks(self) -> Iterator[tuple[Cell, float]]:
         yield self.cells[0], self.arrival_hours[0]

@@ -1,6 +1,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass, fields, replace
-from math import isfinite
+from math import isclose, isfinite
+from random import Random
 
 from .destination_trials import DestinationScore, assess_destinations
 from .entities import EvacuationSimulation
@@ -20,6 +21,15 @@ class EvacuationLeg:
     previous_destination_index: int | None = None
     wait_outside_horizon: bool = False
     no_unused_destinations: bool = False
+    distance_km: float | None = None
+    packing_minutes: float = 0
+    requested_packing_minutes: float = 0
+
+    @property
+    def selected_score(self) -> DestinationScore | None:
+        if self.scores is None or self.destination_index is None:
+            return None
+        return self.scores[self.destination_index]
 
 
 class EvacuationPlanner:
@@ -47,8 +57,9 @@ class EvacuationPlanner:
         )
         self._route_options = dict(
             travel_speed_m_per_hour=travel_speed_m_per_hour, wait_minutes=wait_minutes,
-            iterations=mcts_iterations, seed=seed,
+            iterations=mcts_iterations,
         )
+        self._seed = seed
         self._probability_trials = probability_trials
         self._probability_workers = probability_workers
         self._spread_speed_range = spread_speed_range
@@ -66,14 +77,28 @@ class EvacuationPlanner:
     def destination_cells(self) -> tuple[Cell, ...]:
         return self._simulation.destination_cells
 
-    def plan(self, departure_minute: float = 0, *, spread: SpreadResult | None = None) -> tuple[EvacuationLeg, ...]:
+    def plan(
+        self, departure_minute: float = 0, *, spread: SpreadResult | None = None, packing_minutes: float = 0,
+    ) -> tuple[EvacuationLeg, ...]:
         """Return the initial departure and subsequent warning-driven relocations in order.
 
+        With a packing budget, departure_minute is when packing may start, not when it ends.
         Pass a spread result from the same scenario to reuse an already-computed reference run.
         """
+        if not isfinite(packing_minutes) or packing_minutes < 0:
+            raise ValueError("Packing time must be finite and nonnegative.")
         reference = self._simulation.run() if spread is None else spread
         indices = tuple(range(len(self.destinations)))
-        legs = [self._plan_leg(self._simulation, reference, departure_minute, indices)]
+        seed = self._seed
+        if seed is None and packing_minutes:
+            seed = Random().getrandbits(64)
+        first = self._plan_leg(
+            self._simulation, reference, departure_minute, indices, seed=seed,
+            require_reference_wait=packing_minutes > 0,
+        )
+        if packing_minutes:
+            first = self._try_packing(first, reference, indices, packing_minutes, seed)
+        legs = [first]
         abandoned = set()
         while (route := legs[-1].route) is not None:
             cell = route.cells[-1]
@@ -95,14 +120,39 @@ class EvacuationPlanner:
                 self._simulation, current_position=self.destinations[threatened],
                 safe_zones=tuple(self.destinations[index] for index in alternatives),
             )
-            legs.append(self._plan_leg(relocation, reference, minute, alternatives, previous=threatened))
+            legs.append(self._plan_leg(relocation, reference, minute, alternatives, seed=seed, previous=threatened))
         return tuple(legs)
+
+    def _try_packing(
+        self, immediate: EvacuationLeg, spread: SpreadResult, candidates: tuple[int, ...],
+        requested_minutes: float, seed: int | None,
+    ) -> EvacuationLeg:
+        first = replace(immediate, requested_packing_minutes=requested_minutes)
+        if immediate.route is None:
+            return first
+        available = immediate.route.minimum_buffer_minutes - self.warning_minutes
+        delay = min(requested_minutes, available)
+        if delay <= 0:
+            return first
+        delayed = self._plan_leg(
+            self._simulation, spread, immediate.minute + delay, candidates, seed=seed, require_reference_wait=True,
+        )
+        if delayed.route is None:
+            return first
+        buffer = delayed.route.minimum_buffer_minutes
+        if buffer < self.warning_minutes and not isclose(buffer, self.warning_minutes, abs_tol=1e-9):
+            return first
+        before, after = immediate.selected_score, delayed.selected_score
+        if before is not None and (after is None or after.route_passes < before.route_passes):
+            return first
+        return replace(delayed, packing_minutes=delay, requested_packing_minutes=requested_minutes)
 
     def _plan_leg(
         self, simulation: EvacuationSimulation, spread: SpreadResult, minute: float,
-        candidates: tuple[int, ...], *, previous: int | None = None,
+        candidates: tuple[int, ...], *, seed: int | None, previous: int | None = None,
+        require_reference_wait: bool = False,
     ) -> EvacuationLeg:
-        options = dict(departure_hours=minute / 60, **self._route_options)
+        options = dict(departure_hours=minute / 60, seed=seed, **self._route_options)
         scores = None
         wait_outside_horizon = False
         if self._probability_trials is None:
@@ -112,7 +162,8 @@ class EvacuationPlanner:
         else:
             candidate_scores = assess_destinations(
                 simulation, spread, trials=self._probability_trials, speed_range=self._spread_speed_range,
-                workers=self._probability_workers, require_reference_wait=previous is not None, **options,
+                workers=self._probability_workers,
+                require_reference_wait=previous is not None or require_reference_wait, **options,
             )
             choice = max(
                 (score for score in candidate_scores if score and score.route_passes > 0),
@@ -125,4 +176,5 @@ class EvacuationPlanner:
         return EvacuationLeg(
             minute, simulation.cell_for(simulation.current_position), route, destination_index,
             scores, previous_destination_index=previous, wait_outside_horizon=wait_outside_horizon,
+            distance_km=route.distance_km(spread.cell_size_m) if route is not None else None,
         )

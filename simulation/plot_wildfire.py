@@ -140,6 +140,8 @@ def print_trial_summary(leg: EvacuationLeg) -> None:
     if leg.scores is None:
         return
     print(f"Departure from start: minute {leg.minute:g}.")
+    if leg.requested_packing_minutes:
+        print(f"Packing modeled: {leg.packing_minutes:.2f} of {leg.requested_packing_minutes:g} min.")
     print("Training trials: uniform wind direction and wind speed 0 to 40 km/h.")
     print("Destination clear | Full route clear (both through the end of any assumed wait)")
     for index, score in enumerate(leg.scores, start=1):
@@ -163,14 +165,17 @@ def leg_caption(leg: EvacuationLeg, wait_minutes: float | None, destination_coun
 
     if leg.route is None or destination_count > 1 or previous is not None or leg.scores is not None:
         lines.append(leg_outcome(leg))
+    if leg.requested_packing_minutes:
+        lines.append(f"Packing: {leg.packing_minutes:.2f} of {leg.requested_packing_minutes:g} min.")
     if leg.route is not None:
         buffer_label = "Smallest buffer" if leg.scores is None else "Reference buffer"
+        if leg.distance_km is not None:
+            lines.append(f"Grid route: {leg.distance_km:.2f} km.")
         lines += [
             f"Travel time: {leg.route.travel_minutes:.1f} min.",
             f"{buffer_label}: {leg.route.minimum_buffer_minutes:.1f} min.",
         ]
-        if leg.scores is not None and leg.destination_index is not None:
-            score = leg.scores[leg.destination_index]
+        if (score := leg.selected_score) is not None:
             lines += [
                 f"Destination clear: {clearance_text(score.destination_passes, score.trials)}.",
                 f"Full route clear: {clearance_text(score.route_passes, score.trials)}.",
@@ -227,6 +232,8 @@ def main():
                         help="Ask for remaining destination coordinates; Enter picks a random location.")
     parser.add_argument("--departure-minute", type=float, default=0)
     parser.add_argument("--travel-speed-kmh", type=float, default=4)
+    parser.add_argument("--packing-minutes", type=float, default=0,
+                        help="Maximum training preparation time starting at --departure-minute.")
     parser.add_argument("--wait-minutes", type=float,
                         help="Assumed wait at the training destination after arrival.")
     parser.add_argument("--probability-trials", type=int,
@@ -256,6 +263,8 @@ def main():
         parser.error("Evacuation planning requires --target as the traveller's start.")
     if args.wait_minutes is not None and not planning:
         parser.error("--wait-minutes requires a training destination.")
+    if args.packing_minutes != 0 and not planning:
+        parser.error("--packing-minutes requires a training destination.")
     if args.probability_trials is not None and (args.probability_trials < 1 or not planning):
         parser.error("--probability-trials requires a positive count and a training destination.")
     if args.probability_workers < 1 or (args.probability_workers > 1 and args.probability_trials is None):
@@ -353,7 +362,7 @@ def main():
         route, scores, route_caption = None, None, None
         replay_legs = ()
         if planner is not None:
-            replay_legs = planner.plan(args.departure_minute, spread=result)
+            replay_legs = planner.plan(args.departure_minute, spread=result, packing_minutes=args.packing_minutes)
             first_leg = replay_legs[0]
             route, scores = first_leg.route, first_leg.scores
             route_caption = leg_caption(first_leg, args.wait_minutes, destination_count)
