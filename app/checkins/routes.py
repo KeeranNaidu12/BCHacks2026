@@ -7,6 +7,7 @@ from flask import Blueprint, abort, jsonify, request
 from flask_login import current_user, login_required
 from geoalchemy2 import Geometry
 from sqlalchemy import cast, func, select
+from app.security import require_group_owner
 
 from app.checkins import service
 from app.extensions import db
@@ -16,11 +17,6 @@ bp = Blueprint("checkins", __name__, url_prefix="/api")
 
 # Lower sorts first on the captain's priority list.
 _PRIORITY = {"HELP": 0, "NO_REPLY": 2, "UNCLEAR": 3, "AWAY": 4, "SAFE": 5}
-
-
-def require_group_owner(group: Group) -> None:
-    if group.captain_id != current_user.id:
-        abort(404)  # 404, not 403: don't confirm the group exists
 
 
 def _event_json(event: Event) -> dict:
@@ -43,8 +39,7 @@ def _rank(status: str, has_priority_needs: bool) -> int:
 @login_required
 def current(group_id: int):
     """The active check-in for the dashboard: summary, map points and priority list."""
-    group = db.get_or_404(Group, group_id)
-    require_group_owner(group)
+    group = require_group_owner(group_id)
     event = service.active_event(group.id)
     if event is None:
         return jsonify(event=None)
