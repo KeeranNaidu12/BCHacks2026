@@ -4,8 +4,10 @@ import { api, ApiError } from "../api";
 import { useTitle } from "../useTitle";
 
 type Point = [number, number];
+type Delivery = "sent" | "queued" | "failed" | "skipped";
+type Escalation = "reminded" | "captainAlerted";
 type Status = "SAFE" | "HELP" | "NO_REPLY" | "AWAY" | "UNCLEAR" | "NOT_CHECKED_IN";
-type Home = { id: number; address: string; lat: number | null; lng: number | null; status: Status; checkinId: number | null; reply: string | null; parsedBy: string | null; needs: string[]; priority: boolean };
+type Home = { id: number; address: string; lat: number | null; lng: number | null; status: Status; checkinId: number | null; reply: string | null; parsedBy: string | null; needs: string[]; priority: boolean; notes?: string | null; delivery?: Delivery | null; escalation?: Escalation | null; repliedAt?: string | null };
 type Fire = { id: string; number: string | null; name: string; status: string; size: number | null; lat: number; lng: number; distanceKm: number };
 type Polygon = { type: "Polygon"; coordinates: number[][][] } | { type: "MultiPolygon"; coordinates: number[][][][] };
 type Flag = { id: number; kind: string; text: string; reportedBy: string | null };
@@ -26,6 +28,24 @@ function unproject(x: number,y: number,z: number): Point {
   return [Math.atan(Math.sinh(Math.PI*(1-2*y/scale)))*180/Math.PI,x/scale*360-180];
 }
 function StatusLabel({status}:{status:Status}) {return <span className={`cm-status cm-${status}`}><span aria-hidden="true">{symbols[status]}</span> {labels[status]}</span>}
+const clock=(iso:string)=>new Date(iso).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
+/** A household's status, but a text that never arrived is shown as that, not as "No reply". */
+function HomeStatus({home}:{home:Home}) {
+  if(home.status==="NO_REPLY"&&home.delivery==="failed") return <span className="cm-status cm-NO_REPLY cm-undelivered"><span aria-hidden="true">✕</span> Text failed</span>;
+  if(home.status==="NO_REPLY"&&home.delivery==="skipped") return <span className="cm-status cm-NO_REPLY cm-undelivered"><span aria-hidden="true">✕</span> Not texted</span>;
+  return <StatusLabel status={home.status}/>;
+}
+/** Why the captain should act: the text failed, they opted out, or it has been escalated. */
+function HomeNotes({home}:{home:Home}) {
+  const waiting=home.status==="NO_REPLY"||home.status==="UNCLEAR";
+  return <>
+    {home.status==="NO_REPLY"&&home.delivery==="failed"&&<p className="cm-caption cm-alert-note">The check-in text couldn't be delivered. Call them.</p>}
+    {home.status==="NO_REPLY"&&home.delivery==="skipped"&&<p className="cm-caption cm-alert-note">They've opted out of texts (replied STOP). Call them.</p>}
+    {waiting&&home.escalation==="reminded"&&<p className="cm-caption">Reminder sent</p>}
+    {waiting&&home.escalation==="captainAlerted"&&<p className="cm-caption cm-alert-note">No answer after the reminder: you were alerted</p>}
+    {home.repliedAt&&<p className="cm-caption">Replied {clock(home.repliedAt)}</p>}
+  </>;
+}
 
 function MapView({data, fires, selected, onSelect}:{data:Snapshot; fires:Fire[]; selected:number|null; onSelect:(id:number)=>void}) {
   const [view,setView]=useState<Point|null>(null);
@@ -96,14 +116,14 @@ export default function CaptainMap(){
     {error&&<p role="alert" className="cm-warning">{error}{data&&" Showing the last successful household snapshot."}</p>}{actionError&&<p role="alert" className="cm-warning">{actionError}</p>}
     {!data&&!error&&<p role="status">Loading neighbourhood…</p>}
     {data&&<>
-      <div className="cm-event"><strong>{data.event?"Check-in active":"No active check-in"}</strong><span>{lastUpdate?`Households last refreshed ${lastUpdate}`:""} · refreshes every 5 seconds</span></div>
+      <div className="cm-event"><strong>{data.event?`Check-in active · started ${clock(data.event.startedAt)}`:"No active check-in"}</strong><span>{lastUpdate?`Households last refreshed ${lastUpdate}`:""} · refreshes every 5 seconds</span></div>
       <div className="cm-metrics">{statuses.filter(s=>s!=="NOT_CHECKED_IN"||data.counts[s]>0).map(s=><section className="panel cm-metric" key={s}><StatusLabel status={s}/><strong>{data.counts[s]??0}</strong></section>)}</div>
       <div className="cm-layout"><section className="panel cm-map-panel"><h2>Neighbourhood map</h2><p className="muted">{data.households.length} registered households · {data.households.filter(h=>h.lat===null||h.lng===null).length} without mapped addresses</p>
         <MapView key={id} data={data} fires={feed?.fires??[]} selected={selected} onSelect={setSelected}/>
         <div className="cm-legend">{statuses.map(s=><StatusLabel key={s} status={s}/>)}<span>○ Priority assistance</span><span>△ Reported fire</span>{data.orderPolygon&&<span>Dashed area: {data.event?.source==="official_order"?"Stored official order":data.event?.source==="replay"?"Training boundary (not an official order)":"Stored event boundary"}</span>}</div>
-        {home&&<section className="cm-selected"><h3>{home.address}</h3><StatusLabel status={home.status}/><p>{home.needs.join(" · ")||"No assistance needs registered"}</p>{home.reply&&<p>Reply: {home.reply}</p>}</section>}
+        {home&&<section className="cm-selected"><h3>{home.address}</h3><HomeStatus home={home}/><p>{home.needs.join(" · ")||"No assistance needs registered"}</p>{home.notes&&<p>Notes: {home.notes}</p>}{home.reply&&<p>Reply: {home.reply}</p>}<HomeNotes home={home}/></section>}
         <section className="cm-nearest"><p className="eyebrow">BC Wildfire Service · current season</p><h2>Nearest reported active fire</h2>{!feed?<p>Loading fire feed…</p>:feed.state==="no_location"?<p>No mapped household addresses; distance unavailable.</p>:feed.state==="unavailable"?<p className="cm-warning">Wildfire feed unavailable. Current fire conditions are unknown.</p>:nearest?<><h3>{nearest.name}</h3><p><strong>{nearest.distanceKm.toLocaleString()} km</strong> straight-line from the average registered home location · {nearest.status}</p>{nearest.size!==null&&<p>Reported size: {nearest.size.toLocaleString()} ha</p>}</>:<p>No active fire points returned by the feed. This is not an all-clear.</p>}{feed?.fetchedAt&&<p className="cm-caption">Feed retrieved {new Date(feed.fetchedAt).toLocaleString()}. Source may be delayed.</p>}<a href="https://wildfiresituation.nrs.gov.bc.ca/map" target="_blank" rel="noreferrer">Open official wildfire map ↗</a></section>
-      </section><section className="panel cm-priority">{(data.flags?.length ?? 0) > 0&&<section className="cm-warning cm-flags" aria-labelledby="cm-flags-title"><h2 id="cm-flags-title">Reported by residents</h2><p className="cm-caption">Read from replies by AI. Check before acting.</p><ul>{data.flags!.map(f=><li key={f.id}><strong>{flagLabels[f.kind] ?? "Other"}:</strong> {f.text}{f.reportedBy&&<span className="cm-caption"> · from {f.reportedBy}</span>}</li>)}</ul></section>}<h2>Household check-ins</h2><p className="muted">Priority assistance and unresolved responses first.</p>{!data.households.length&&<p>No households have joined this group.</p>}<ul className="cm-list">{data.households.map(h=><li key={h.id} className={selected===h.id?"cm-chosen":""}><button className="cm-home-link" onClick={()=>setSelected(h.id)}>{h.address}</button><StatusLabel status={h.status}/>{h.needs.length>0&&<p className="cm-caption">{h.priority?"Priority · ":""}{h.needs.join(" · ")}</p>}{h.reply&&<p className="cm-reply">“{h.reply}”{h.parsedBy==="ai"&&" (AI interpreted; review needed)"}</p>}{h.checkinId!==null&&data.event&&<div className="cm-overrides">{(["SAFE","HELP","AWAY"] as const).map(s=><button key={s} className="button outline" disabled={busy||Boolean(error)||h.status===s} onClick={()=>action(`/api/checkins/${h.checkinId}/status`,`Mark ${h.address} as ${labels[s]} based on a verified update?`,{status:s})}>{labels[s]}</button>)}</div>}</li>)}</ul></section></div>
+      </section><section className="panel cm-priority">{(data.flags?.length ?? 0) > 0&&<section className="cm-warning cm-flags" aria-labelledby="cm-flags-title"><h2 id="cm-flags-title">Reported by residents</h2><p className="cm-caption">Read from replies by AI. Check before acting.</p><ul>{data.flags!.map(f=><li key={f.id}><strong>{flagLabels[f.kind] ?? "Other"}:</strong> {f.text}{f.reportedBy&&<span className="cm-caption"> · from {f.reportedBy}</span>} <button className="button outline cm-dismiss" disabled={busy||Boolean(error)} aria-label={`Dismiss report: ${f.text}`} onClick={()=>action(`/api/flags/${f.id}/resolve`,"Dismiss this report? Only do this once it has been dealt with.")}>Dismiss</button></li>)}</ul></section>}<h2>Household check-ins</h2><p className="muted">Priority assistance and unresolved responses first.</p>{!data.households.length&&<p>No households have joined this group.</p>}<ul className="cm-list">{data.households.map(h=><li key={h.id} className={selected===h.id?"cm-chosen":""}><button className="cm-home-link" onClick={()=>setSelected(h.id)}>{h.address}</button><HomeStatus home={h}/>{h.needs.length>0&&<p className="cm-caption">{h.priority?"Priority · ":""}{h.needs.join(" · ")}</p>}<HomeNotes home={h}/>{h.reply&&<p className="cm-reply">“{h.reply}”{h.parsedBy==="ai"&&" (AI interpreted; review needed)"}</p>}{h.checkinId!==null&&data.event&&<div className="cm-overrides">{(["SAFE","HELP","AWAY"] as const).map(s=><button key={s} className="button outline" disabled={busy||Boolean(error)||h.status===s} onClick={()=>action(`/api/checkins/${h.checkinId}/status`,`Mark ${h.address} as ${labels[s]} based on a verified update?`,{status:s})}>{labels[s]}</button>)}</div>}</li>)}</ul></section></div>
     </>}
   </main>;
 }

@@ -9,7 +9,7 @@ from flask_login import current_user, login_required
 
 from app.checkins import service
 from app.extensions import db
-from app.models import CheckIn, Event
+from app.models import CheckIn, Event, Flag
 from app.security import require_group_owner
 
 bp = Blueprint("checkins", __name__, url_prefix="/api")
@@ -58,3 +58,14 @@ def mark(checkin_id: int):
         return jsonify(error=str(exc)), code
     return jsonify(checkin={"id": checkin.id, "status": checkin.status,
                             "parsedBy": checkin.parsed_by})
+
+
+@bp.post("/flags/<int:flag_id>/resolve")
+@login_required
+def resolve_flag(flag_id: int):
+    """The captain has dealt with a resident report, so it leaves the dashboard."""
+    flag = db.session.get(Flag, flag_id)
+    require_group_owner(flag.event.group_id if flag else None)  # 404 if missing or not their group
+    flag.resolved = True
+    db.session.commit()
+    return "", 204

@@ -27,8 +27,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       <header className="site-header">
         <div className="nav">
           <Link className="brand" to="/">
-            <img src={logo} alt="" width={32} height={32} />
-            <span>firewatch.</span>
+            <img src={logo} alt="FireWatch" width={120} height={32} />
           </Link>
           <nav aria-label="Main navigation">
             <Link to="/#how-it-works">How it works</Link>

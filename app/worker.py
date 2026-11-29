@@ -14,7 +14,7 @@ from app.ai_parser import run_ai_parser
 from app.jobs import run_escalation, send_pending
 from app.retention import PURGE_EVERY_SECONDS, purge_expired
 
-log = logging.getLogger("rollcall.worker")
+log = logging.getLogger("firewatch.worker")
 
 
 def main() -> None:

@@ -18,15 +18,22 @@ class SpaTests(unittest.TestCase):
     def tearDown(self):
         self.dist.cleanup()
 
+    def get(self, path):
+        """GET and close the response, so the served file isn't left open."""
+        response = self.client.get(path)
+        response.get_data()
+        response.close()
+        return response
+
     def test_pages_return_the_react_app(self):
         for path in ("/", "/login", "/signup", "/account", "/groups", "/groups/new", "/groups/3/edit", "/groups/3/households", "/households/4/edit", "/join", "/preview/dashboard", "/no-such-page"):
             with self.subTest(path=path):
-                response = self.client.get(path)
+                response = self.get(path)
                 self.assertEqual(response.status_code, 200)
                 self.assertIn(b'<div id=root>', response.data)
 
     def test_built_assets_are_served(self):
-        self.assertEqual(self.client.get("/assets/app.js").data, b"console.log('app')")
+        self.assertEqual(self.get("/assets/app.js").data, b"console.log('app')")
 
     def test_unknown_api_routes_are_json_404(self):
         response = self.client.get("/api/nope")
@@ -34,7 +41,7 @@ class SpaTests(unittest.TestCase):
         self.assertEqual(response.get_json(), {"error": "Not found."})
 
     def test_security_headers(self):
-        csp = self.client.get("/").headers["Content-Security-Policy"]
+        csp = self.get("/").headers["Content-Security-Policy"]
         self.assertIn("script-src 'self'", csp)
         self.assertNotIn("unsafe-inline", csp)
 

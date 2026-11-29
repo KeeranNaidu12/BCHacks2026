@@ -1,5 +1,5 @@
 #!/bin/sh
-# Starts Roll Call on Render (see Dockerfile.render and render.yaml).
+# Starts FireWatch on Render (see Dockerfile.render and render.yaml).
 set -e
 
 # Enable PostGIS and create the tables. Safe to run on every deploy.

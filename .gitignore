@@ -18,6 +18,11 @@ venv/
 # Frontend
 frontend/node_modules/
 frontend/dist/
+frontend/coverage/
 
 # Vite dependency cache (changes every run)
 frontend/.vite/
+
+# Test coverage reports
+htmlcov/
+.coverage

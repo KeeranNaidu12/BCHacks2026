@@ -179,3 +179,6 @@ body {
   margin-top: auto;
   flex-shrink: 0;
 }
+.cm-undelivered { color: #8a2f1f; }
+.cm-alert-note { color: #8a2f1f; font-weight: 600; }
+.cm-dismiss { font-size: .75rem; padding: 2px 8px; min-height: 28px; margin-left: 6px; }

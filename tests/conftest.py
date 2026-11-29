@@ -5,6 +5,7 @@ Database tests need a Postgres test database with PostGIS, set in the environmen
     TEST_DATABASE_URL=postgresql+psycopg://rollcall:...@localhost:5432/rollcall_test
 Without it they are skipped, not failed.
 """
+import logging
 import os
 import unittest
 
@@ -13,6 +14,11 @@ from sqlalchemy import text
 from app import create_app
 from app.extensions import db
 from app.models import Group, Household
+
+# Some tests make things fail on purpose (a bad AI answer, a rejected text) and the app logs a
+# warning. Without a handler Python prints those to the terminal; this keeps the output clean.
+# Tests that check for a log message use assertLogs, which still sees them.
+logging.getLogger().addHandler(logging.NullHandler())
 
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
 PASSWORD = "correct horse battery"
@@ -45,6 +51,7 @@ class DatabaseTestCase(unittest.TestCase):
         with self.app.app_context():
             db.session.remove()
             db.drop_all()
+            db.engine.dispose()  # close this test's connections, or Python warns about them
 
     # ---------- Captains ----------
 
