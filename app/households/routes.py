@@ -11,6 +11,7 @@ from geoalchemy2.elements import WKTElement
 from sqlalchemy import cast, exists, func, select
 from sqlalchemy.exc import IntegrityError
 
+from app.checkins import service as checkins
 from app.extensions import db, limiter
 from app.geocode import geocode
 from app.models import Contact, Event, Group, Household
@@ -152,6 +153,7 @@ def join():
             Contact(phone_encrypted=encrypt_phone(backup), phone_hash=phone_hash(backup), is_backup=True)
         )
     db.session.add(household)
+    checkins.add_household_to_active_checkin(household)  # joined mid check-in: text them too
     try:
         db.session.commit()
     except IntegrityError:  # the same number joined a moment ago

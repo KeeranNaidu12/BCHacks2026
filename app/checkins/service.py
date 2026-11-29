@@ -61,6 +61,23 @@ def start_checkin(group: Group, started_by_id: int) -> Event:
     return event
 
 
+def add_household_to_active_checkin(household: Household) -> Event | None:
+    """Bring a household that joins mid check-in into it: a NO_REPLY check-in row plus the
+    check-in text, exactly as if they had been there when the captain pressed Start.
+
+    Call before committing the new household. Does nothing if no check-in is running.
+    Returns the event it was added to, or None.
+    """
+    event = active_event(household.group_id)
+    if event is None:
+        return None
+    db.session.add(CheckIn(event=event, household=household, status="NO_REPLY"))
+    body = copy.checkin(event.group.name)
+    for contact in main_contacts(household):
+        queue_text(event, contact, body)
+    return event
+
+
 def get_checkin(event: Event, household_id: int) -> CheckIn:
     """The household's check-in row, created if they joined after Start."""
     checkin = db.session.scalar(
