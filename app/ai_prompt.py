@@ -25,6 +25,12 @@ status describes the SENDER'S OWN household:
 - HELP: the sender or someone in their home needs help, is trapped, hurt, can't leave, has no way out,
   or they sound scared or unsure whether they are safe.
   Examples of HELP: "not sure if we should leave", "smoke is getting bad", "what do we do".
+  Also HELP when they say they're fine, safe, good or ok but also mention something that stops
+  their household getting out or staying safe: no fuel, no ride, a vehicle that won't start,
+  someone who can't walk, a child or relative still near the fire, or medicine or medical
+  equipment they need but don't have. Reassuring words don't cancel the problem.
+  If they have already left and are somewhere safe, a problem that no longer puts anyone at
+  risk doesn't make it HELP.
 - SAFE: they are out of danger right now: evacuated, at a shelter, rec centre, friend's place,
   or anywhere away from the fire after leaving home.
 - AWAY: they were already away before the check-in (travelling, at work, out of town).
