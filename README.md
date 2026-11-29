@@ -28,9 +28,16 @@ This checkout has the Flask landing page, PostGIS database setup, and a standalo
 
 | Area | Stack |
 | --- | --- |
-| App foundation | Python 3.12, Flask, Jinja2, SQLAlchemy, PostgreSQL/PostGIS |
-| Planned live dashboard | htmx and Leaflet |
-| Planned SMS and background jobs | Twilio, Redis, and RQ |
-| Local database | Docker Compose |
+| Backend | Python 3.12, Flask (JSON API), SQLAlchemy, GeoAlchemy2 |
+| Database | PostgreSQL with PostGIS |
+| Frontend | React 18, TypeScript, Vite, React Router |
+| Captain map | SVG map on OpenStreetMap tiles, with the BC Wildfire Service active-fire feed |
+| Address lookup | BC Address Geocoder |
+| SMS | Twilio (inbound webhook and outbound texts) |
+| Background jobs | A Python worker that sends queued texts, reminders and captain alerts, and runs the AI reader |
+| AI reply reader | Groq (`openai/gpt-oss-120b`) with Zero Data Retention; replies in any language |
+| Security | Flask-Login, Flask-WTF (CSRF), Flask-Limiter with Redis, Fernet-encrypted phone numbers |
+| Local development | Docker Compose |
+| Hosting | Render (Docker web service, Postgres, Key Value), gunicorn |
 
 The [wildfire simulation](docs/wildfire-simulation.md) uses Matplotlib and runs separately from the web app.
