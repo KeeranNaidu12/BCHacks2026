@@ -1,4 +1,4 @@
-# Roll Call documentation
+# FireWatch documentation
 
 [Back to the project README](../README.md)
 
@@ -22,4 +22,4 @@ These are self-reported statuses, not independent confirmation of evacuation. A 
 
 The [Flask application](../app/) currently serves a landing page. Its [database setup script](../scripts/init_db.py) enables PostGIS and creates the tables, but the planned SMS and live dashboard flows are not connected. Use synthetic household data for demos; don’t put real addresses or phone numbers in the repo.
 
-The [simulation](../simulation/) is a separate demo. It reads the [wildfire dataset](../dataset/) and does not send messages or start Roll Call check-ins.
+The [simulation](../simulation/) is a separate demo. It reads the [wildfire dataset](../dataset/) and does not send messages or start FireWatch check-ins.

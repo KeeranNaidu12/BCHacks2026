@@ -1,4 +1,4 @@
-"""All database tables. See the Roll Call schema design for the reasoning behind each rule."""
+"""All database tables. See the FireWatch schema design for the reasoning behind each rule."""
 from flask_login import UserMixin
 from datetime import datetime
 from geoalchemy2 import Geography

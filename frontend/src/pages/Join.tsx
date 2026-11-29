@@ -41,7 +41,7 @@ export default function Join() {
     } catch (err) {
       if (err instanceof ApiError && err.status === 429) setError("Too many sign-ups from here. Try again in an hour.");
       else if (err instanceof ApiError && Object.keys(err.fieldErrors).length) setErrors(err.fieldErrors);
-      else setError("Couldn't reach Roll Call. Check your connection and try again.");
+      else setError("Couldn't reach FireWatch. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
@@ -56,9 +56,9 @@ export default function Join() {
           We've added {joined.address}. During a wildfire check-in, your captain's text will ask if you're safe. Reply
           SAFE, HELP or AWAY.
         </p>
-        <p className="flash flash-info">Roll Call doesn't replace official alerts. Always follow evacuation orders.</p>
+        <p className="flash flash-info">FireWatch doesn't replace official alerts. Always follow evacuation orders.</p>
         <p className="form-alt">
-          You can reply STOP to any Roll Call text to stop getting them. <Link to="/privacy">Privacy</Link>
+          You can reply STOP to any FireWatch text to stop getting them. <Link to="/privacy">Privacy</Link>
         </p>
       </FormPage>
     );

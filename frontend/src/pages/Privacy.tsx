@@ -9,7 +9,7 @@ export default function Privacy() {
       <p className="eyebrow">Community first</p>
       <h1>Privacy and trust.</h1>
       <p>
-        This describes what Roll Call does today. It isn't the final privacy notice, which the team will publish before
+        This describes what FireWatch does today. It isn't the final privacy notice, which the team will publish before
         launch.
       </p>
 
@@ -26,7 +26,7 @@ export default function Privacy() {
       <h2>Texts</h2>
       <p>
         You only get texts during a check-in your captain starts, plus reminders if you haven't replied. Reply STOP to any
-        Roll Call text to stop getting them.
+        FireWatch text to stop getting them.
       </p>
 
       <h2>Leaving</h2>

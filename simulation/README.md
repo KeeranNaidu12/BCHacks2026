@@ -1,6 +1,6 @@
 # Simulation inputs and results
 
-See the [simulation guide](../docs/wildfire-simulation.md) for setup and basic commands. The simulator is separate from the Roll Call app and reads the wildfire CSVs without modifying them.
+See the [simulation guide](../docs/wildfire-simulation.md) for setup and basic commands. The simulator is separate from the FireWatch app and reads the wildfire CSVs without modifying them.
 
 ## Grid settings
 
@@ -81,7 +81,7 @@ In Run notes, **Fire ETA at traveller** follows the current grid cell. The warni
 
 ## Use `EvacuationPlanner` from Python
 
-The planner takes a wildfire scenario and a list of `(longitude, latitude)` training destinations. It does not open a plot, print, send alerts, or depend on the Roll Call app.
+The planner takes a wildfire scenario and a list of `(longitude, latitude)` training destinations. It does not open a plot, print, send alerts, or depend on the FireWatch app.
 
 ```python
 from datetime import datetime

@@ -34,7 +34,7 @@ export default function Login() {
         setErrors(err.fieldErrors);
         setError(err.status === 401 ? err.message : null);
       } else {
-        setError("Couldn't reach Roll Call. Check your connection and try again.");
+        setError("Couldn't reach FireWatch. Check your connection and try again.");
       }
     } finally {
       setBusy(false);
@@ -61,7 +61,7 @@ export default function Login() {
         </button>
       </form>
       <p className="form-alt">
-        New to Roll Call? <Link to="/signup">Create an account</Link>
+        New to FireWatch? <Link to="/signup">Create an account</Link>
       </p>
     </FormPage>
   );
