@@ -75,3 +75,32 @@ To replace the canned text, put the number in a **Messaging Service**, turn on
 
 Advanced Opt-Out can't be turned off again without contacting Twilio support.
 STOP works the same way: Twilio blocks further texts and we set `contacts.opted_out`.
+
+## 4. AI reading of replies (optional)
+
+The keyword parser handles "SAFE", "help", "not home". The worker then sends every reply
+that isn't a single bare keyword to an AI model (`app/ai_parser.py`), with the prompt from
+`app/ai_prompt.py`. The rules are in code, not the prompt:
+
+- A reply the keywords understood keeps its status. The AI only adds **flags**, e.g.
+  "Mrs Dubois next door, no ride", which appear in `GET /api/groups/<id>/map` as `flags`.
+- An UNCLEAR reply becomes HELP if the AI says so, or SAFE / AWAY only with confidence
+  of at least `AI_MIN_CONFIDENCE` (0.8). Otherwise it stays UNCLEAR for the captain.
+- Only the reply text goes to the model. If the model fails, the reply is retried up to
+  3 times, then left for the captain. Nothing else changes.
+
+Turn it on in `.env`:
+
+```
+AI_PROVIDER=groq
+GROQ_API_KEY=gsk_...
+AI_MODEL=openai/gpt-oss-120b
+```
+
+Check the key and model with one reply, without saving anything:
+
+```powershell
+docker compose exec backend python scripts/try_ai.py "we're out but mrs dubois next door has no ride"
+```
+
+`AI_PROVIDER=mock` runs everything without a key (the mock always answers UNCLEAR).

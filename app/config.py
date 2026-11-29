@@ -29,6 +29,11 @@ class Config:
         self.PHONE_ENC_KEY = _require("PHONE_ENC_KEY")
         self.SMS_PROVIDER = os.environ.get("SMS_PROVIDER", "mock")
         self.GEOCODER = os.environ.get("GEOCODER", "bc")  # "bc" or "none", see app/geocode.py
+        # AI reading of free-text replies (app/ai_parser.py): "none", "mock" or "groq"
+        self.AI_PROVIDER = os.environ.get("AI_PROVIDER", "none")
+        self.GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "")
+        self.AI_MODEL = os.environ.get("AI_MODEL", "openai/gpt-oss-120b")
+        self.AI_MIN_CONFIDENCE = float(os.environ.get("AI_MIN_CONFIDENCE", "0.8"))
         self.TWILIO_ACCOUNT_SID = os.environ.get("TWILIO_ACCOUNT_SID", "")
         self.TWILIO_AUTH_TOKEN = os.environ.get("TWILIO_AUTH_TOKEN", "")
         self.TWILIO_FROM_NUMBER = os.environ.get("TWILIO_FROM_NUMBER", "")

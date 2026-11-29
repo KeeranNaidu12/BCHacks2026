@@ -5,7 +5,7 @@ from flask_login import login_required
 from geoalchemy2 import Geometry
 from sqlalchemy import cast, func, select
 from app.extensions import db
-from app.models import Household, CheckIn
+from app.models import Household, CheckIn, Flag
 from app.security import require_group_owner
 from app.checkins.service import active_event
 from app.dashboard.wildfires import fetch_fires, nearby_fires
@@ -51,8 +51,14 @@ def snapshot(group_id):
         geometry = db.session.scalar(select(func.ST_AsGeoJSON(cast(event.order_polygon, Geometry(geometry_type='MULTIPOLYGON',srid=4326)))))
         polygon = json.loads(geometry) if geometry else None
     counts = {s:sum(h['status']==s for h in homes) for s in rank}
+    # Things replies said about other households or needs (found by app/ai_parser.py), newest first.
+    addresses = {h['id']: h['address'] for h in homes}
+    flags = [dict(id=f.id, kind=f.kind, text=f.text, reportedBy=addresses.get(f.reported_by_household_id),
+                  createdAt=f.created_at.isoformat())
+             for f in db.session.scalars(select(Flag).where(Flag.event_id == event.id, Flag.resolved.is_(False))
+                                         .order_by(Flag.id.desc()))] if event else []
     return _response(group={'id':group.id,'name':group.name}, center=_center(rows), households=homes, counts=counts,
-                     event={'id':event.id,'source':event.source,'startedAt':event.started_at.isoformat()} if event else None, orderPolygon=polygon)
+                     event={'id':event.id,'source':event.source,'startedAt':event.started_at.isoformat()} if event else None, orderPolygon=polygon, flags=flags)
 
 
 @bp.get('/<int:group_id>/map/fires')
