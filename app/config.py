@@ -29,10 +29,12 @@ class Config:
         self.PHONE_ENC_KEY = _require("PHONE_ENC_KEY")
         self.SMS_PROVIDER = os.environ.get("SMS_PROVIDER", "mock")
         self.GEOCODER = os.environ.get("GEOCODER", "bc")  # "bc" or "none", see app/geocode.py
-        # AI reply reader (app/ai_parser.py): "groq" or "none" (off)
+
+        # Groq
         self.AI_PROVIDER = os.environ.get("AI_PROVIDER", "none")
         self.GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "")
-        self.GROQ_MODEL = os.environ.get("GROQ_MODEL", "")  # empty = app/ai_parser.py's default
+        self.GROQ_MODEL = os.environ.get("GROQ_MODEL", "")  
+
         self.TWILIO_ACCOUNT_SID = os.environ.get("TWILIO_ACCOUNT_SID", "")
         self.TWILIO_AUTH_TOKEN = os.environ.get("TWILIO_AUTH_TOKEN", "")
         self.TWILIO_FROM_NUMBER = os.environ.get("TWILIO_FROM_NUMBER", "")
