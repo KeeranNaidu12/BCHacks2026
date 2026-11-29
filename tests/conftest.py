@@ -12,6 +12,7 @@ from sqlalchemy import text
 
 from app import create_app
 from app.extensions import db
+from app.models import Group, Household
 
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
 PASSWORD = "correct horse battery"
@@ -30,6 +31,7 @@ class DatabaseTestCase(unittest.TestCase):
             "SQLALCHEMY_DATABASE_URI": TEST_DATABASE_URL,
             "WTF_CSRF_ENABLED": False,
             "RATELIMIT_ENABLED": False,
+            "GEOCODER": "none",  # never call the real geocoder from tests
         })
         with self.app.app_context():
             db.session.execute(text("CREATE EXTENSION IF NOT EXISTS postgis"))
@@ -72,3 +74,19 @@ class DatabaseTestCase(unittest.TestCase):
         response = (client or self.client).post("/api/groups", json={"name": name, "joinKeyword": join_keyword})
         self.assertEqual(response.status_code, 201, response.get_json())
         return response.get_json()["group"]
+
+    # ---------- Households ----------
+
+    def join_group(self, join_keyword="MAPLE", address="123 Maple St, Kelowna, BC", phone="250-555-0200", **extra):
+        """A resident joins through the public form (no login). Returns the response."""
+        body = {"joinKeyword": join_keyword, "address": address, "phone": phone, "consent": True, **extra}
+        return self.app.test_client().post("/api/join", json=body)
+
+    def add_household(self, group_id, **extra):
+        """Join a group by id and return the new household's id (as its captain sees it)."""
+        with self.app.app_context():
+            keyword = db.session.get(Group, group_id).join_keyword
+        response = self.join_group(join_keyword=keyword, **extra)
+        self.assertEqual(response.status_code, 201, response.get_json())
+        with self.app.app_context():
+            return db.session.scalar(db.select(Household.id).order_by(Household.id.desc()))

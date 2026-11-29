@@ -10,6 +10,23 @@ export type Group = {
   checkInActive: boolean;
   createdAt: string;
 };
+export type Household = {
+  id: number;
+  groupId: number;
+  address: string;
+  lat: number | null;
+  lng: number | null;
+  needsMobility: boolean;
+  needsNoVehicle: boolean;
+  hasPets: boolean;
+  needsMedicalEquipment: boolean;
+  hasPriorityNeeds: boolean;
+  notes: string | null;
+  phone: string | null;
+  backupPhone: string | null;
+  optedOut: boolean;
+  createdAt: string;
+};
 export type FieldErrors = Record<string, string[]>;
 
 type ErrorBody = { error?: string; errors?: FieldErrors };

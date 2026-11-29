@@ -52,10 +52,19 @@ export default function Groups() {
                   Keyword <strong className="keyword">{group.joinKeyword}</strong> · {householdLabel(group.householdCount)}
                 </p>
                 {group.checkInActive && <p className="badge">Check-in running</p>}
+                <p className="join-link">
+                  Share: <code>{`${window.location.origin}/join?keyword=${group.joinKeyword}`}</code>
+                </p>
               </div>
-              <Link className="button outline" to={`/groups/${group.id}/edit`} aria-label={`Edit ${group.name}`}>
-                Edit
-              </Link>
+              <div className="actions">
+                <Link className="button primary" to={`/groups/${group.id}/households`}
+                  aria-label={`Households in ${group.name}`}>
+                  Households
+                </Link>
+                <Link className="button outline" to={`/groups/${group.id}/edit`} aria-label={`Edit ${group.name}`}>
+                  Edit
+                </Link>
+              </div>
             </li>
           ))}
         </ul>

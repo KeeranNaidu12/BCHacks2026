@@ -7,6 +7,7 @@ from app import models
 from app.auth.routes import bp as auth_bp
 from app.checkins.routes import bp as checkins_bp
 from app.groups.routes import bp as groups_bp
+from app.households.routes import bp as households_bp
 from app.spa import bp as spa_bp
 from app.webhooks.routes import bp as webhooks_bp
 
@@ -41,6 +42,7 @@ def create_app(overrides: dict | None = None) -> Flask:
     app.register_blueprint(auth_bp)
     app.register_blueprint(checkins_bp)
     app.register_blueprint(groups_bp)
+    app.register_blueprint(households_bp)
     app.register_blueprint(webhooks_bp)
     app.register_blueprint(spa_bp)  # last: catch-all that serves the React app
 

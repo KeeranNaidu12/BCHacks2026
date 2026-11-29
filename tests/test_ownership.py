@@ -57,6 +57,44 @@ class GroupApiOwnershipTests(DatabaseTestCase):
                 self.assertEqual(response.get_json(), {"error": "Log in to continue."})
 
 
+class HouseholdOwnershipTests(DatabaseTestCase):
+    """Households belong to a group, so only that group's captain can see or change them."""
+
+    def setUp(self):
+        super().setUp()
+        self.owner = self.captain_client("owner@example.com", "250-555-0101", name="Owner")
+        self.other = self.captain_client("other@example.com", "250-555-0102", name="Other")
+        self.group = self.create_group(client=self.owner)
+        self.household_id = self.add_household(self.group["id"])
+        self.list_url = f"/api/groups/{self.group['id']}/households"
+        self.url = f"/api/households/{self.household_id}"
+
+    def test_owner_can_list_view_edit_and_remove(self):
+        self.assertEqual(len(self.owner.get(self.list_url).get_json()["households"]), 1)
+        self.assertEqual(self.owner.get(self.url).status_code, 200)
+        self.assertEqual(self.owner.put(self.url, json={"address": "1 New Rd"}).status_code, 200)
+        self.assertEqual(self.owner.delete(self.url).status_code, 204)
+
+    def test_other_captain_gets_404_and_never_sees_phone_numbers(self):
+        responses = {
+            "list": self.other.get(self.list_url),
+            "view": self.other.get(self.url),
+            "edit": self.other.put(self.url, json={"address": "Mine now"}),
+            "remove": self.other.delete(self.url),
+        }
+        for action, response in responses.items():
+            with self.subTest(action=action):
+                self.assertEqual(response.status_code, 404)
+                self.assertNotIn("555", response.get_data(as_text=True))
+        self.assertEqual(self.owner.get(self.url).get_json()["household"]["address"], "123 Maple St, Kelowna, BC")
+
+    def test_logged_out_gets_401(self):
+        anonymous = self.app.test_client()
+        for method, url in (("get", self.list_url), ("get", self.url), ("put", self.url), ("delete", self.url)):
+            with self.subTest(method=method, url=url):
+                self.assertEqual(getattr(anonymous, method)(url, json={}).status_code, 401)
+
+
 class RequireGroupOwnerTests(DatabaseTestCase):
     """The helper itself, as B's check-in routes call it (with a Group or an id)."""
 

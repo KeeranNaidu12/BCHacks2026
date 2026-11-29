@@ -51,7 +51,7 @@ export default function Home() {
             <Link className="button primary" to="/signup">
               Create a neighbourhood
             </Link>
-            <Link className="button outline" to="/preview/join">
+            <Link className="button outline" to="/join">
               Join a group
             </Link>
           </div>
