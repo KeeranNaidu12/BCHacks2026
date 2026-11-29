@@ -1,4 +1,4 @@
-"""Send one reply to the AI and show what Roll Call would do with it. Nothing is saved.
+"""Send one reply to the AI and show what FireWatch would do with it. Nothing is saved.
 
     python scripts/try_ai.py "we're out but mrs dubois next door has no ride"
 
@@ -50,8 +50,8 @@ def main():
         print("Keywords say: ", keyword)
         print("Model answered:", raw)
         if answer is None:
-            sys.exit("That doesn't match the agreed format, so Roll Call would ignore it and retry.")
-        print("Roll Call would set status:", decide_status(keyword, answer, 0.8))
+            sys.exit("That doesn't match the agreed format, so FireWatch would ignore it and retry.")
+        print("FireWatch would set status:", decide_status(keyword, answer, 0.8))
         print("Flags for the captain:     ", json.dumps([f.__dict__ for f in answer.flags]) or "none")
 
 

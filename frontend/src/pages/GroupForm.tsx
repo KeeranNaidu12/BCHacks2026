@@ -8,7 +8,7 @@ import FormPage from "../components/FormPage";
 import { useFlash } from "../flash";
 import { useTitle } from "../useTitle";
 
-const OFFLINE = "Couldn't reach Roll Call. Check your connection and try again.";
+const OFFLINE = "Couldn't reach FireWatch. Check your connection and try again.";
 
 /** Create a group at /groups/new, or edit and delete one at /groups/:id/edit. */
 export default function GroupForm() {

@@ -1,8 +1,8 @@
-"""Every text Roll Call sends.
+"""Every text FireWatch sends.
 
 Rules: plain ASCII only (one curly quote or em dash switches the whole text to UCS-2,
 which cuts a segment from 160 to 70 characters), keep each under 160, and never say
-"evacuate": Roll Call does not issue orders.
+"evacuate": FireWatch does not issue orders.
 """
 
 REPLY_OPTIONS = "Reply SAFE, HELP or AWAY (not home)."

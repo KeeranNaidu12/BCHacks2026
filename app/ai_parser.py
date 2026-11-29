@@ -141,7 +141,7 @@ class GroqProvider(AIProvider):
                 "Authorization": f"Bearer {self.api_key}",
                 "Content-Type": "application/json",
                 # Groq sits behind Cloudflare, which rejects Python's default "Python-urllib" agent (403).
-                "User-Agent": "RollCall/1.0 (+https://github.com/KeeranNaidu12/BCHacks2026)",
+                "User-Agent": "FireWatch/1.0 (+https://github.com/KeeranNaidu12/BCHacks2026)",
             },
         )
         try:

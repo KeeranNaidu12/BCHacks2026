@@ -1,7 +1,7 @@
 """Score the AI reply reader against eval/cases.csv.
 
-Runs each message through the same steps as Roll Call (keyword parser in the webhook, then the
-worker's AI parser and decide_status) and compares the status Roll Call would store, and the
+Runs each message through the same steps as FireWatch (keyword parser in the webhook, then the
+worker's AI parser and decide_status) and compares the status FireWatch would store, and the
 flags it would save, with the answer.
 
     docker compose exec backend python eval/run_eval.py

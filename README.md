@@ -1,8 +1,8 @@
-# Roll Call — Okanagan Wildfire Check-In
+# FireWatch — Okanagan Wildfire Check-In
 
 **BC Hacks 2026**
 
-Roll Call is an SMS phone tree for wildfire evacuations. Official alerts tell people when to leave. Roll Call helps a street captain see which households have checked in, which have asked for help, and which still need a follow-up. It supplements official alerts; it does not issue evacuation orders.
+FireWatch is an SMS phone tree for wildfire evacuations. Official alerts tell people when to leave. FireWatch helps a street captain see which households have checked in, which have asked for help, and which still need a follow-up. It supplements official alerts; it does not issue evacuation orders.
 
 ## Table of contents
 

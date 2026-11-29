@@ -10,7 +10,7 @@ import { useFlash } from "../flash";
 import { needsOf, NO_NEEDS } from "../needs";
 import { useTitle } from "../useTitle";
 
-const OFFLINE = "Couldn't reach Roll Call. Check your connection and try again.";
+const OFFLINE = "Couldn't reach FireWatch. Check your connection and try again.";
 
 /** The captain corrects a household's address, needs or notes, or removes it. */
 export default function HouseholdForm() {

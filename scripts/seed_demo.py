@@ -64,7 +64,7 @@ def main():
         elif group.captain_id != user.id:
             raise SystemExit("Demo group ownership mismatch; no changes committed.")
         db.session.commit()
-        print("\nROLL CALL LOCAL DEMO (no real SMS)")
+        print("\nFIREWATCH LOCAL DEMO (no real SMS)")
         print(f"Captain email: {EMAIL}")
         print(f"Captain password: {password}")
         print(f"Dashboard: http://localhost:5174/groups/{group.id}/dashboard")

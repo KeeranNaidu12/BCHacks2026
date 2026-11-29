@@ -71,7 +71,7 @@ still mark the household HELP and alert the captain.
 To replace the canned text, put the number in a **Messaging Service**, turn on
 **Advanced Opt-Out**, and set the HELP reply to:
 
-> Roll Call: your captain has been alerted. If you're in immediate danger, call 911.
+> FireWatch: your captain has been alerted. If you're in immediate danger, call 911.
 
 Advanced Opt-Out can't be turned off again without contacting Twilio support.
 STOP works the same way: Twilio blocks further texts and we set `contacts.opted_out`.

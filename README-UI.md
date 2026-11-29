@@ -1,4 +1,4 @@
-# Roll Call frontend preview
+# FireWatch frontend preview
 Standalone Flask/Jinja prototype based on the supplied reference. Not a production backend. No auth, database, SMS, real locations or live emergency status. Preview routes accept GET only and forms do not submit. The map is an empty preview when vendor assets are present. Privacy copy is provisional.
 
 ## Run
