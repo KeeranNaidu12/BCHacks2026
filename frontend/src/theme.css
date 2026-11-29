@@ -153,3 +153,28 @@ a.nav-user { text-decoration: underline; text-underline-offset: 3px; }
 .cm-home-link { display:block; border:0; padding:4px 0; min-height:44px; background:none; color:var(--ink); font-weight:650; text-align:left; cursor:pointer; }.cm-home-link:hover { text-decoration:underline; }
 .cm-reply { background:var(--sage-light); padding:10px; border-radius:var(--radius); font-size:.9rem; }.cm-overrides .button { font-size:.8rem; padding-inline:9px; }
 @media(min-width:1000px){.cm-layout {grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);}.cm-priority {max-height:850px;overflow:auto;}}
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+#root {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+#root > main {
+  flex: 1 0 auto;
+}
+
+#root > .site-footer {
+  margin-top: auto;
+  flex-shrink: 0;
+}
+.site-footer {
+  border: 5px solid red;
+}

@@ -11,3 +11,4 @@ twilio>=9,<10
 matplotlib>=3.11,<4
 
 sqlalchemy
+shapely>=2.0,<3

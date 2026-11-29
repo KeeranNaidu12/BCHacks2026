@@ -43,7 +43,7 @@ export default function Account() {
       setSaved(true);
     } catch (err) {
       if (err instanceof ApiError) setErrors(err.fieldErrors);
-      else setError("Couldn't reach Roll Call. Check your connection and try again.");
+      else setError("Couldn't reach FireWatch. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
