@@ -63,7 +63,7 @@ def create_app(overrides: dict | None = None) -> Flask:
     def security_headers(resp):
         resp.headers["Content-Security-Policy"] = CSP
         resp.headers["X-Content-Type-Options"] = "nosniff"
-        resp.headers["Referrer-Policy"] = "same-origin"
+        resp.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         return resp
 
     @app.get("/healthz")
