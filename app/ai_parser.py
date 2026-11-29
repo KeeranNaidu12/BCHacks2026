@@ -19,6 +19,7 @@ import json
 import logging
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from flask import current_app
@@ -126,13 +127,21 @@ class GroqProvider(AIProvider):
         request = Request(
             GROQ_URL,
             data=json.dumps(payload).encode(),
-            headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"},
+            headers={
+                "Authorization": f"Bearer {self.api_key}",
+                "Content-Type": "application/json",
+                # Groq sits behind Cloudflare, which rejects Python's default "Python-urllib" agent (403).
+                "User-Agent": "RollCall/1.0 (+https://github.com/KeeranNaidu12/BCHacks2026)",
+            },
         )
         try:
             with urlopen(request, timeout=self.timeout) as response:  # noqa: S310 (fixed https URL)
                 data = json.load(response)
             return data["choices"][0]["message"]["content"]
-        except Exception as exc:  # network, HTTP 4xx/5xx (incl. 429 rate limit), bad JSON
+        except HTTPError as exc:  # show Groq's own reason: bad key, unknown model, rate limit...
+            detail = exc.read().decode(errors="replace")[:300]
+            raise AIUnavailable(f"Groq HTTP {exc.code}: {detail}") from exc
+        except Exception as exc:  # network error, timeout, unexpected JSON
             raise AIUnavailable(f"Groq request failed: {exc}") from exc
 
 
