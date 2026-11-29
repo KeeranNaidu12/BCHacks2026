@@ -1,12 +1,12 @@
 """Read-only captain map APIs, using existing sessions and group ownership."""
 import json
 from flask import Blueprint, jsonify, request
-from flask_login import login_required
+from flask_login import current_user, login_required
 from geoalchemy2 import Geometry
 from sqlalchemy import cast, func, select
 from app.extensions import db, limiter
 from app.models import CheckIn, Contact, Flag, Household, Message
-from app.security import require_group_owner
+from app.security import group_role, require_group_access, require_group_owner
 from app.checkins.service import active_event, main_contacts
 from app.dashboard.wildfires import fetch_fires, nearby_fires
 from simulation.training_replay import training_replay
@@ -60,7 +60,7 @@ def _response(**data):
 @bp.get('/<int:group_id>/map')
 @login_required
 def snapshot(group_id):
-    group = require_group_owner(group_id)
+    group = require_group_access(group_id)
     rows = _home_rows(group.id)
     event = active_event(group.id)
     checks = {c.household_id: c for c in db.session.scalars(select(CheckIn).where(CheckIn.event_id == event.id))} if event else {}
@@ -88,14 +88,14 @@ def snapshot(group_id):
                   createdAt=f.created_at.isoformat())
              for f in db.session.scalars(select(Flag).where(Flag.event_id == event.id, Flag.resolved.is_(False))
                                          .order_by(Flag.id.desc()))] if event else []
-    return _response(group={'id':group.id,'name':group.name}, center=_center(rows), households=homes, counts=counts,
+    return _response(group={'id':group.id,'name':group.name,'role':group_role(group, current_user.id)}, center=_center(rows), households=homes, counts=counts,
                      event={'id':event.id,'source':event.source,'startedAt':event.started_at.isoformat()} if event else None, orderPolygon=polygon, flags=flags)
 
 
 @bp.get('/<int:group_id>/map/fires')
 @login_required
 def fires(group_id):
-    group = require_group_owner(group_id)
+    group = require_group_access(group_id)
     center = _center(_home_rows(group.id))
     if center is None:
         return _response(state='no_location', fires=[], fetchedAt=None)
@@ -110,7 +110,7 @@ def fires(group_id):
 @login_required
 @limiter.limit("10 per minute")
 def training(group_id):
-    require_group_owner(group_id)
+    require_group_owner(group_id)  # a practice tool for the captain, not needed to run a check-in
     request.max_content_length = 4096
     try:
         result = training_replay(request.get_json(silent=True))

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { api, Group } from "../api";
+import { useAuth } from "../auth";
 import FormError from "../components/FormError";
 import { useTitle } from "../useTitle";
 
@@ -14,6 +15,17 @@ export default function Groups() {
   useTitle("Your groups");
   const [groups, setGroups] = useState<Group[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { user } = useAuth();
+
+  async function stepDown(group: Group) {
+    if (!user || !window.confirm(`Stop being a sub-captain of ${group.name}? You'll stop seeing it and getting its alerts.`)) return;
+    try {
+      await api(`/api/groups/${group.id}/subcaptains/${user.id}`, "DELETE");
+      setGroups((current) => (current ?? []).filter((g) => g.id !== group.id));
+    } catch {
+      setError("Couldn't step down. Try again.");
+    }
+  }
 
   useEffect(() => {
     api<{ groups: Group[] }>("/api/groups")
@@ -51,6 +63,7 @@ export default function Groups() {
                 <p className="muted">
                   Keyword <strong className="keyword">{group.joinKeyword}</strong> · {householdLabel(group.householdCount)}
                 </p>
+                {group.role === "subcaptain" && <p className="badge badge-sub">You're a sub-captain</p>}
                 {group.checkInActive && <p className="badge">Check-in running</p>}
                 <p className="join-link">
                   Share: <code>{`${window.location.origin}/join?keyword=${group.joinKeyword}`}</code>
@@ -62,9 +75,16 @@ export default function Groups() {
                   aria-label={`Households in ${group.name}`}>
                   Households
                 </Link>
-                <Link className="button outline" to={`/groups/${group.id}/edit`} aria-label={`Edit ${group.name}`}>
-                  Edit
-                </Link>
+                {group.role === "subcaptain" ? (
+                  <button type="button" className="button outline" onClick={() => stepDown(group)}
+                    aria-label={`Step down from ${group.name}`}>
+                    Step down
+                  </button>
+                ) : (
+                  <Link className="button outline" to={`/groups/${group.id}/edit`} aria-label={`Edit ${group.name}`}>
+                    Edit
+                  </Link>
+                )}
               </div>
             </li>
           ))}

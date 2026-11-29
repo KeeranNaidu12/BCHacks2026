@@ -6,7 +6,7 @@ import FormError from "../components/FormError";
 import { NEEDS } from "../needs";
 import { useTitle } from "../useTitle";
 
-type HouseholdList = { group: { id: number; name: string }; households: Household[] };
+type HouseholdList = { group: { id: number; name: string; role?: "captain" | "subcaptain" }; households: Household[] };
 
 /** A captain's list of the households in one group, with phone numbers to call. */
 export default function Households() {
@@ -39,6 +39,9 @@ export default function Households() {
 
       {data && (
         <>
+          {data.group.role === "subcaptain" && (
+            <p className="flash flash-info">You're a sub-captain: you can see and call households, but only the captain can edit them.</p>
+          )}
           <p className="muted">
             {data.households.length === 1 ? "1 household has" : `${data.households.length} households have`} joined.
             {notOnMap > 0 && ` ${notOnMap} couldn't be placed on the map: check their address.`}
@@ -70,10 +73,12 @@ export default function Households() {
                     </p>
                     {household.notes && <p className="household-notes">{household.notes}</p>}
                   </div>
-                  <Link className="button outline" to={`/households/${household.id}/edit`}
-                    aria-label={`Edit ${household.address}`}>
-                    Edit
-                  </Link>
+                  {data.group.role !== "subcaptain" && (
+                    <Link className="button outline" to={`/households/${household.id}/edit`}
+                      aria-label={`Edit ${household.address}`}>
+                      Edit
+                    </Link>
+                  )}
                 </li>
               ))}
             </ul>

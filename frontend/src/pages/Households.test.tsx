@@ -32,6 +32,16 @@ describe("Households page", () => {
     expect(other).toHaveTextContent("Opted out of texts");
   });
 
+  it("lets a sub-captain see and call households, but not edit them", async () => {
+    mockApi({ ...loggedIn, "/api/groups/3/households": { group: { id: 3, name: "Maple Street", role: "subcaptain" }, households: [home] } });
+    renderPage(<Households />, { path: "/groups/3/households", route: "/groups/:groupId/households" });
+
+    const card = (await screen.findByRole("heading", { name: "123 Maple St, Kelowna" })).closest("li") as HTMLElement;
+    expect(within(card).getByRole("link", { name: "+12505550100" })).toBeInTheDocument();
+    expect(within(card).queryByRole("link", { name: /Edit/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/You're a sub-captain/)).toBeInTheDocument();
+  });
+
   it("explains what to do when no one has joined", async () => {
     mockApi({ ...loggedIn, "/api/groups/3/households": { group: { id: 3, name: "Maple Street" }, households: [] } });
     renderPage(<Households />, { path: "/groups/3/households", route: "/groups/:groupId/households" });

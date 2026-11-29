@@ -194,3 +194,8 @@ body {
 .cm-undelivered { color: #8a2f1f; }
 .cm-alert-note { color: #8a2f1f; font-weight: 600; }
 .cm-dismiss { font-size: .75rem; padding: 2px 8px; min-height: 28px; margin-left: 6px; }
+.badge-sub { border-color: var(--forest); margin-right: 6px; }
+.sub-captains { margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--line); }
+.sub-captains h2 { font-size: 1rem; margin: 0 0 6px; }
+.sub-captain-list { list-style: none; padding: 0; margin: 12px 0; }
+.sub-captain-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }

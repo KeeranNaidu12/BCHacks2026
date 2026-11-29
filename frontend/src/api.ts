@@ -9,7 +9,10 @@ export type Group = {
   householdCount: number;
   checkInActive: boolean;
   createdAt: string;
+  /** "captain" runs the group; a "subcaptain" helps run its check-ins. */
+  role?: "captain" | "subcaptain";
 };
+export type SubCaptain = { userId: number; name: string; email: string; addedAt: string };
 export type Household = {
   id: number;
   groupId: number;
