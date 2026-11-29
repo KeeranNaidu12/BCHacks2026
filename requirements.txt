@@ -7,4 +7,5 @@ Flask-WTF>=1.2,<2
 Flask-Limiter>=3.8,<4
 redis>=5,<7
 cryptography>=43
+twilio>=9,<10
 matplotlib>=3.11,<4
