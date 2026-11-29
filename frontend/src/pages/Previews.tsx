@@ -1,85 +1,8 @@
 // Design previews from the original templates. They show layout only:
 // no data is loaded or submitted until the matching backend routes exist.
-import { FormEvent, ReactNode, useState } from "react";
 import { Link } from "react-router-dom";
 
-import FormPage from "../components/FormPage";
 import { useTitle } from "../useTitle";
-
-const PREVIEW_ONLY = "Preview only — the Flask backend is not connected.";
-
-function PreviewForm({ children, submitLabel }: { children: ReactNode; submitLabel: string }) {
-  const [submitted, setSubmitted] = useState(false);
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault();
-    setSubmitted(true);
-  }
-  return (
-    <form className="preview-form" onSubmit={handleSubmit}>
-      {children}
-      <button type="submit" className="button primary">
-        {submitLabel}
-      </button>
-      {submitted && (
-        <p className="form-feedback" role="status">
-          {PREVIEW_ONLY}
-        </p>
-      )}
-    </form>
-  );
-}
-
-export function PreviewJoin() {
-  useTitle("Join your neighbourhood.");
-  return (
-    <FormPage>
-      <p className="eyebrow">Community first</p>
-      <h1>Join your neighbourhood.</h1>
-      <p>Enter the group keyword shared by your street captain.</p>
-      <p className="preview-note">Design preview — use sample details only. No information is submitted.</p>
-      <PreviewForm submitLabel="Join group">
-        <label htmlFor="keyword">Group keyword</label>
-        <input id="keyword" required placeholder="Your captain’s group keyword" />
-        <label htmlFor="address">Address</label>
-        <input id="address" autoComplete="street-address" required />
-        <label htmlFor="phone">Phone number</label>
-        <input id="phone" type="tel" autoComplete="tel" required />
-        <fieldset>
-          <legend>Optional assistance needs</legend>
-          {["Mobility assistance", "No vehicle", "Pets", "Medical equipment"].map((need) => (
-            <label className="check" key={need}>
-              <input type="checkbox" /> {need}
-            </label>
-          ))}
-        </fieldset>
-        <label className="check">
-          <input type="checkbox" required /> I agree to receive check-in texts from my neighbourhood group.
-        </label>
-      </PreviewForm>
-      <p className="form-alt">
-        <Link to="/privacy">Read our privacy information</Link>
-      </p>
-    </FormPage>
-  );
-}
-
-export function PreviewHouseholds() {
-  useTitle("Households");
-  return (
-    <main className="wrap workspace">
-      <p className="eyebrow">Community first</p>
-      <h1>Households.</h1>
-      <p className="preview-note">Design preview — no household data connected.</p>
-      <section className="panel">
-        <h2>Household directory</h2>
-        <p>Registered households will appear here when the backend is connected.</p>
-      </section>
-      <Link className="button outline" to="/preview/join">
-        Preview join form
-      </Link>
-    </main>
-  );
-}
 
 const STATUSES = ["SAFE", "HELP", "NO REPLY", "AWAY", "UNCLEAR"];
 
@@ -93,9 +16,6 @@ export function PreviewDashboard() {
       <div className="actions">
         <Link className="button outline" to="/groups">
           Groups
-        </Link>
-        <Link className="button outline" to="/preview/households">
-          Households
         </Link>
         <button type="button" className="button primary" disabled>
           Start check-in

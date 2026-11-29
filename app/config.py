@@ -28,6 +28,7 @@ class Config:
         self.PHONE_HASH_KEY = _require("PHONE_HASH_KEY")
         self.PHONE_ENC_KEY = _require("PHONE_ENC_KEY")
         self.SMS_PROVIDER = os.environ.get("SMS_PROVIDER", "mock")
+        self.GEOCODER = os.environ.get("GEOCODER", "bc")  # "bc" or "none", see app/geocode.py
         self.TWILIO_ACCOUNT_SID = os.environ.get("TWILIO_ACCOUNT_SID", "")
         self.TWILIO_AUTH_TOKEN = os.environ.get("TWILIO_AUTH_TOKEN", "")
         self.TWILIO_FROM_NUMBER = os.environ.get("TWILIO_FROM_NUMBER", "")
