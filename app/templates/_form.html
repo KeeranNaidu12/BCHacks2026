@@ -1,4 +1,0 @@
-{# A labelled form field with its validation errors. Extra keyword args go to the input. #}
-{% macro field(f) -%}
-<label for="{{ f.id }}">{{ f.label.text }}</label>{{ f(**kwargs) }}{% for error in f.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
-{%- endmacro %}

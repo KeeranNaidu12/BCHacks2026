@@ -1,4 +1,0 @@
-{% extends "base.html" %}
-{% from "_form.html" import field %}
-{% block title %}Your profile | Roll Call{% endblock %}
-{% block content %}<main class="form-page"><section class="form-panel"><p class="eyebrow">Captain account</p><h1>Your profile.</h1><p>Your neighbours' check-in alerts go to this phone number, so keep it up to date.</p><form class="form" method="post" novalidate>{{ form.hidden_tag() }}<p class="field-label">Email address</p><p class="field-static">{{ current_user.email }}</p>{{ field(form.name, autocomplete="name", required=true) }}{{ field(form.phone, autocomplete="tel", required=true, **{"aria-describedby": "phone-help"}) }}<p id="phone-help" class="field-help">We text this number if your neighbours need you during a check-in.</p><button type="submit" class="button primary">Save changes</button></form></section></main>{% endblock %}

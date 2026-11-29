@@ -6,6 +6,5 @@ from flask_wtf import CSRFProtect
 
 db = SQLAlchemy()
 login_manager = LoginManager()
-login_manager.login_view = "auth.login"
 csrf = CSRFProtect()
 limiter = Limiter(key_func=get_remote_address)  # webhook overrides the key with the From number
