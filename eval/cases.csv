@@ -54,3 +54,10 @@ safe but dad can't walk to the car,HELP,mobility_need,en,safe word + a need
 ok but my leg is broken,HELP,,en,safe word + a need
 "fine, but the baby is still at daycare near the fire",HELP,,en,safe word + a need
 we evacuated but grandma is still in her room upstairs,HELP,mobility_need,en,safe word + someone left inside
+"we're fine, car battery is dead",HELP,mobility_need,en,held-out (added with the prompt fix): safe word + no way out
+"all ok, ran out of my heart pills",HELP,other,en,held-out: safe word + missing medicine
+safe for now but the truck has a flat,HELP,mobility_need,en,held-out: safe word + no way out
+"we're good, just waiting for a ride that hasn't come",HELP,mobility_need,en,held-out: safe word + no ride
+"we're fine, made it to my cousin's in Salmon Arm, nearly out of gas",SAFE,,en,held-out control: already out; must stay SAFE
+"all good at the shelter, forgot my reading glasses",SAFE,,en,held-out control: minor problem; must stay SAFE
+we're ok but the garage door won't open and the car is inside,HELP,mobility_need,en,held-out: safe word + a need the prompt doesn't name
