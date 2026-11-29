@@ -76,7 +76,7 @@ Flags appear on the captain's dashboard next to the resident's own words. Captai
 - SMS needs cell service. If the network is down, the captain can still mark households by hand.
 - FireWatch only reaches people who joined beforehand. Signing up older neighbours in person matters most.
 - The keyword parser can mark someone HELP who is fine. That's deliberate: the captain checks.
-- On Render's free plan the web service sleeps after 15 idle minutes and takes about a minute to wake. Twilio doesn't wait that long, and the worker (which runs inside the same service) pauses too. Keep the service awake (for example, with the dashboard open) or use a paid plan during a real check-in.
+- The web service runs on a paid Render instance so it never sleeps: Twilio only waits about 15 seconds for a reply, and the worker runs inside the same service. On Render's free plan both would pause after 15 idle minutes.
 
 ## Current status
 
