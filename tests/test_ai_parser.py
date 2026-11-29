@@ -12,6 +12,7 @@ from sqlalchemy import select
 from app.ai_parser import AIFlag, AIProvider, AIResult, decide_status, parse_answer, run_ai_parser
 from app.extensions import db
 from app.models import CheckIn, Flag, Message
+from app.sms import copy
 from conftest import DatabaseTestCase
 
 
@@ -201,3 +202,112 @@ class AIWorkerTests(DatabaseTestCase):
         model = FakeModel()
         self.assertEqual(self.run_ai(model), 0)
         self.assertEqual(model.seen, [])
+
+
+def answer_in(language, status="SAFE", confidence=0.95):
+    return json.dumps({"status": status, "confidence": confidence, "flags": [], "language": language})
+
+
+class LanguageTests(unittest.TestCase):
+    """The AI says which language a reply is in, so we can confirm in that language."""
+
+    def test_language_codes_are_cleaned_up(self):
+        for raw, code in (("es", "es"), ("ES", "es"), (" zh-CN ", "zh"), ("pa", "pa")):
+            with self.subTest(raw=raw):
+                self.assertEqual(parse_answer(answer_in(raw)).language, code)
+
+    def test_a_missing_or_odd_language_is_ignored_not_rejected(self):
+        self.assertIsNone(parse_answer(answer()).language)  # older answers without the field
+        for odd in ("spanish", "e", 5, None, "", "123", ["es"]):
+            with self.subTest(odd=odd):
+                result = parse_answer(answer_in(odd))
+                self.assertIsNotNone(result)  # the status still counts
+                self.assertIsNone(result.language)
+
+
+class TranslatedConfirmationTests(unittest.TestCase):
+    """The fixed, human-written confirmations in copy.ACK_TRANSLATIONS."""
+
+    def test_every_language_has_every_status(self):
+        for language, texts in copy.ACK_TRANSLATIONS.items():
+            with self.subTest(language=language):
+                self.assertEqual(set(texts), set(copy.ACK_STATUSES))
+
+    def test_spanish_hindi_mandarin_and_punjabi_are_covered(self):
+        self.assertTrue({"es", "hi", "zh", "pa"} <= set(copy.ACK_TRANSLATIONS))
+
+    def test_each_translation_fits_in_one_text(self):
+        for language, texts in copy.ACK_TRANSLATIONS.items():
+            for status, text in texts.items():
+                with self.subTest(language=language, status=status):
+                    limit = 160 if text.isascii() else 70  # non-ASCII texts are sent as UCS-2
+                    self.assertLessEqual(len(text), limit)
+                    self.assertTrue(text.startswith("FireWatch"))
+                    if status != "HELP":
+                        self.assertIn(status, text)  # SAFE / AWAY stay recognisable, as in English
+        self.assertTrue(all(t.isascii() for t in copy.ACK_TRANSLATIONS["es"].values()))  # no accents
+
+    def test_help_always_mentions_911(self):
+        for language, texts in copy.ACK_TRANSLATIONS.items():
+            with self.subTest(language=language):
+                self.assertIn("911", texts["HELP"])
+
+    def test_other_languages_fall_back_to_english(self):
+        for language in (None, "en", "fr", "xx"):
+            with self.subTest(language=language):
+                self.assertEqual(copy.ack("SAFE", language), copy.ack("SAFE"))
+        self.assertEqual(copy.ack("HELP", "es"), copy.ACK_TRANSLATIONS["es"]["HELP"])
+
+
+class ConfirmInTheirLanguageTests(AIWorkerTests):
+    """After the AI reads a reply and changes the status, the resident is told, in their language."""
+
+    def resident_texts(self):
+        with self.app.app_context():
+            return db.session.scalars(
+                select(Message.body).where(Message.contact_id.is_not(None), Message.direction == "out")
+                .order_by(Message.id)
+            ).all()
+
+    def test_spanish_reply_read_as_help_is_confirmed_in_spanish(self):
+        self.reply("Estamos atrapados, no podemos salir de la casa")
+        self.assertEqual(self.checkin().status, "UNCLEAR")  # they were told "sorry, we didn't understand"
+        self.run_ai(FakeModel(answer_in("es", "HELP", 0.97)))
+        self.assertEqual(self.checkin().status, "HELP")
+        self.assertEqual(self.resident_texts()[-1], copy.ACK_TRANSLATIONS["es"]["HELP"])
+        self.assertEqual(self.checkin().ai_flags["language"], "es")
+        self.assertEqual(len(self.captain_alerts()), 1)  # and the captain is alerted as before
+
+    def test_mandarin_reply_is_confirmed_in_chinese(self):
+        self.reply("我们已经离开家了，在朋友家，很安全")
+        self.run_ai(FakeModel(answer_in("zh", "SAFE", 0.97)))
+        self.assertEqual(self.resident_texts()[-1], copy.ACK_TRANSLATIONS["zh"]["SAFE"])
+
+    def test_hindi_reply_is_confirmed_in_hindi(self):
+        self.reply("हम घर से बाहर हैं, कैलगरी में काम पर")
+        self.run_ai(FakeModel(answer_in("hi", "AWAY", 0.97)))
+        self.assertEqual(self.resident_texts()[-1], copy.ACK_TRANSLATIONS["hi"]["AWAY"])
+
+    def test_punjabi_reply_read_as_help_is_confirmed_in_punjabi(self):
+        self.reply("ਮਦਦ ਕਰੋ, ਅੱਗ ਨੇੜੇ ਆ ਗਈ ਹੈ")
+        self.run_ai(FakeModel(answer_in("pa", "HELP", 0.97)))
+        self.assertEqual(self.resident_texts()[-1], copy.ACK_TRANSLATIONS["pa"]["HELP"])
+
+    def test_languages_without_a_translation_get_english(self):
+        self.reply("Nous sommes chez des amis, tout va bien")
+        self.run_ai(FakeModel(answer_in("fr", "SAFE", 0.97)))
+        self.assertEqual(self.resident_texts()[-1], copy.ack("SAFE"))
+
+    def test_no_extra_text_when_the_status_doesnt_change(self):
+        self.reply("we're out but mrs dubois next door has no ride")  # keyword HELP, already confirmed
+        before = len(self.resident_texts())
+        self.run_ai(FakeModel(answer_in("en", "SAFE", 0.99)))
+        self.assertEqual(self.checkin().status, "HELP")
+        self.assertEqual(len(self.resident_texts()), before)
+
+    def test_no_confirmation_when_the_ai_is_unsure(self):
+        self.reply("que pasa")
+        before = len(self.resident_texts())
+        self.run_ai(FakeModel(answer_in("es", "UNCLEAR", 0.4)))
+        self.assertEqual(self.checkin().status, "UNCLEAR")
+        self.assertEqual(len(self.resident_texts()), before)
