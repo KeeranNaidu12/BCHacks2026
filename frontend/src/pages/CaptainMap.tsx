@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { useTitle } from "../useTitle";
+import TrainingReplay, { type TrainingResult } from "./TrainingReplay";
 
 type Point = [number, number];
 type Delivery = "sent" | "queued" | "failed" | "skipped";
@@ -50,17 +51,19 @@ function HomeNotes({home}:{home:Home}) {
   </>;
 }
 
-function MapView({data, fires, selected, onSelect}:{data:Snapshot; fires:Fire[]; selected:number|null; onSelect:(id:number)=>void}) {
+function MapView({data, fires, selected, onSelect, trainingEndpoint}:{data:Snapshot; fires:Fire[]; selected:number|null; onSelect:(id:number)=>void; trainingEndpoint:string}) {
   const [view,setView]=useState<Point|null>(null);
   const [zoom,setZoom]=useState(12);
   const [tiles,setTiles]=useState(true);
   const [tileFailed,setTileFailed]=useState(false);
   const [dragging,setDragging]=useState(false);
+  const [training,setTraining]=useState<TrainingResult|null>(null);
+  const [minute,setMinute]=useState(0);
   const svgRef=useRef<SVGSVGElement>(null);
   // Where a drag started: pointer position, map centre in pixels, and whether it has moved enough to count.
   const drag=useRef<{id:number;x:number;y:number;cx:number;cy:number;moved:boolean}|null>(null);
   const justDragged=useRef(false);
-  const center=view ?? data.center;
+  const center: Point|null=view ?? data.center ?? (training ? [training.start[1],training.start[0]] : null);
   const centerPx=center ? project(...center,zoom) : null;
   // Scroll to zoom, keeping the point under the cursor in place. Added by hand because React's
   // onWheel is passive, so it can't stop the page from scrolling.
@@ -81,9 +84,28 @@ function MapView({data, fires, selected, onSelect}:{data:Snapshot; fires:Fire[];
     svg.addEventListener("wheel",onWheel,{passive:false});
     return()=>svg.removeEventListener("wheel",onWheel);
   },[zoom,centerPx?.[0],centerPx?.[1]]);
-  if (!center) return <div className="cm-empty">No geocoded household addresses yet. The map will appear once locations are available.</div>;
+  function updateTraining(result: TrainingResult | null) {
+    setTraining(result);
+    setMinute(0);
+    if (result) {
+      const points=[result.start,result.destination,...result.ignitions,...(result.route?.coordinates??[]),
+        ...result.fireCells.flatMap(cell=>cell.geometry.coordinates[0])];
+      const projected=points.map(([lng,lat])=>project(lat,lng,0));
+      const xs=projected.map(([x])=>x), ys=projected.map(([,y])=>y);
+      const x0=Math.min(...xs), x1=Math.max(...xs), y0=Math.min(...ys), y1=Math.max(...ys);
+      const scale=Math.min((width-80)/(x1-x0),(height-80)/(y1-y0));
+      setView(unproject((x0+x1)/2,(y0+y1)/2,0));
+      setZoom(Math.max(minZoom,Math.min(maxZoom,Math.floor(Math.log2(scale)))));
+    } else if (training) {
+      setView(null);
+      setZoom(12);
+    }
+  }
+  const replayPanel=<TrainingReplay endpoint={trainingEndpoint} onResult={updateTraining}/>;
+  if (!center) return <>{replayPanel}<div className="cm-empty">No geocoded household addresses yet. The map will appear once locations are available.</div></>;
   const [cx,cy]=project(...center,zoom), left=cx-width/2, top=cy-height/2;
   const xy=(lat:number,lng:number):Point=>{const [x,y]=project(lat,lng,zoom);return [x-left,y-top]};
+  const ringPath=(ring:number[][])=>ring.map(([lng,lat],j)=>`${j?"L":"M"}${xy(lat,lng).join(" ")}`).join(" ")+" Z";
   const tileList: {x:number;y:number;url:string}[]=[];
   const max=2**zoom;
   for(let x=Math.floor(left/256);x<=Math.floor((left+width)/256);x++) for(let y=Math.floor(top/256);y<=Math.floor((top+height)/256);y++) {
@@ -117,6 +139,16 @@ function MapView({data, fires, selected, onSelect}:{data:Snapshot; fires:Fire[];
     drag.current=null;setDragging(false);
   };
   return <>
+    {replayPanel}
+    {training && <div className="cm-training-result">
+      <label>Replay minute: {minute}
+        <input type="range" min={0} max={training.durationMinutes} value={minute} onChange={e=>setMinute(Number(e.target.value))}/>
+      </label>
+      <p className="cm-caption">Orange shading: simulated fire spread. Purple pins: current location and designated spot.</p>
+      <p className="cm-caption">{training.travelMinutes === null
+        ? "No modeled route found to the designated spot."
+        : `Purple dashed line: simulated grid route · ${training.travelMinutes.toFixed(1)} min travel time.`}</p>
+    </div>}
     <div className="cm-map-controls" aria-label="Map controls">
       <button className="button outline" onClick={()=>setZoom(z=>Math.min(maxZoom,z+1))} aria-label="Zoom in">+</button>
       <button className="button outline" onClick={()=>setZoom(z=>Math.max(minZoom,z-1))} aria-label="Zoom out">−</button>
@@ -124,7 +156,7 @@ function MapView({data, fires, selected, onSelect}:{data:Snapshot; fires:Fire[];
       <button className="button outline" onClick={()=>pan(150,0)} aria-label="Pan east">→</button>
       <button className="button outline" onClick={()=>pan(0,-150)} aria-label="Pan north">↑</button>
       <button className="button outline" onClick={()=>pan(0,150)} aria-label="Pan south">↓</button>
-      <button className="button outline" onClick={()=>{setView(null);setZoom(12)}}>Homes</button>
+      <button className="button outline" disabled={!data.center} onClick={()=>{setView(null);setZoom(12)}}>Homes</button>
       {fires[0] && <button className="button outline" onClick={()=>{setView([fires[0].lat,fires[0].lng]);setZoom(10)}}>Nearest fire</button>}
       <button className="button outline" aria-pressed={tiles} onClick={()=>{setTiles(t=>!t);setTileFailed(false)}}>{tiles?"Hide streets":"Show streets"}</button>
     </div>
@@ -134,7 +166,13 @@ function MapView({data, fires, selected, onSelect}:{data:Snapshot; fires:Fire[];
       onClickCapture={e=>{if(justDragged.current){justDragged.current=false;e.stopPropagation()}}}>
       <rect width={width} height={height} className="cm-map-bg"/>
       {tiles && tileList.map(t=><image key={t.url} href={t.url} x={t.x} y={t.y} width={256} height={256} onError={()=>setTileFailed(true)}/>)}
-      {polygons.map((poly,i)=><path key={i} className="cm-order" fillRule="evenodd" d={poly.map(ring=>ring.map((p,j)=>`${j?"L":"M"}${xy(p[1],p[0]).join(" ")}`).join(" ")+" Z").join(" ")}/>)}
+      {training && <g role="img" aria-label="Training replay overlay" className="cm-training-overlay">
+        <path aria-label="Simulated fire spread" className="cm-training-fire" d={training.fireCells.filter(cell=>cell.arrivalMinute<=minute).map(cell=>ringPath(cell.geometry.coordinates[0])).join(" ")}/>
+        {training.ignitions.map(([lng,lat],i)=>{const [x,y]=xy(lat,lng);return <circle key={i} className="cm-training-fire" cx={x} cy={y} r={4}><title>Simulated ignition site {i+1}</title></circle>})}
+        {training.route && <polyline aria-label="Simulated grid route" className="cm-training-route" points={training.route.coordinates.map(([lng,lat])=>xy(lat,lng).join(",")).join(" ")}/>}
+        {[training.start,training.destination].map(([lng,lat],i)=>{const [x,y]=xy(lat,lng);return <circle key={i} className="cm-training-pin" cx={x} cy={y} r={6}><title>{i===0?"Current location":"Designated evacuation spot"}</title></circle>})}
+      </g>}
+      {polygons.map((poly,i)=><path key={i} className="cm-order" fillRule="evenodd" d={poly.map(ringPath).join(" ")}/>)}
       {fires.map(f=>{const [x,y]=xy(f.lat,f.lng);return <g key={f.id} className="cm-fire" transform={`translate(${x} ${y})`}><title>{f.name}: {f.status}</title><path d="M0 -11 L10 9 H-10 Z"/><text y={5} textAnchor="middle">!</text></g>})}
       {data.households.filter(h=>h.lat!==null&&h.lng!==null).map(h=>{const [x,y]=xy(h.lat!,h.lng!);return <g key={h.id} transform={`translate(${x} ${y})`} className={`cm-marker cm-${h.status}`} role="button" tabIndex={x>=0&&x<=width&&y>=0&&y<=height?0:-1} aria-label={`${h.address}: ${labels[h.status]}`} onClick={()=>onSelect(h.id)} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onSelect(h.id)}}}><title>{h.address}: {labels[h.status]}</title>{(h.priority||selected===h.id)&&<circle r={selected===h.id?17:15} className="cm-ring"/>}<circle r={11} className="cm-dot"/><text y={4} textAnchor="middle">{symbols[h.status]}</text></g>})}
     </svg>
@@ -175,7 +213,7 @@ export default function CaptainMap(){
       <div className="cm-event"><strong>{data.event?`Check-in active · started ${clock(data.event.startedAt)}`:"No active check-in"}</strong><span>{lastUpdate?`Households last refreshed ${lastUpdate}`:""} · refreshes every 5 seconds</span></div>
       <div className="cm-metrics">{statuses.filter(s=>s!=="NOT_CHECKED_IN"||data.counts[s]>0).map(s=><section className="panel cm-metric" key={s}><StatusLabel status={s}/><strong>{data.counts[s]??0}</strong></section>)}</div>
       <div className="cm-layout"><section className="panel cm-map-panel"><h2>Neighbourhood map</h2><p className="muted">{data.households.length} registered households · {data.households.filter(h=>h.lat===null||h.lng===null).length} without mapped addresses</p>
-        <MapView key={id} data={data} fires={feed?.fires??[]} selected={selected} onSelect={setSelected}/>
+        <MapView key={id} data={data} fires={feed?.fires??[]} selected={selected} onSelect={setSelected} trainingEndpoint={`${path}/training`}/>
         <div className="cm-legend">{statuses.map(s=><StatusLabel key={s} status={s}/>)}<span>○ Priority assistance</span><span>△ Reported fire</span>{data.orderPolygon&&<span>Dashed area: {data.event?.source==="official_order"?"Stored official order":data.event?.source==="replay"?"Training boundary (not an official order)":"Stored event boundary"}</span>}</div>
         {home&&<section className="cm-selected"><h3>{home.address}</h3><HomeStatus home={home}/><p>{home.needs.join(" · ")||"No assistance needs registered"}</p>{home.notes&&<p>Notes: {home.notes}</p>}{home.reply&&<p>Reply: {home.reply}</p>}<HomeNotes home={home}/></section>}
         <section className="cm-nearest"><p className="eyebrow">BC Wildfire Service · current season</p><h2>Nearest reported active fire</h2>{!feed?<p>Loading fire feed…</p>:feed.state==="no_location"?<p>No mapped household addresses; distance unavailable.</p>:feed.state==="unavailable"?<p className="cm-warning">Wildfire feed unavailable. Current fire conditions are unknown.</p>:nearest?<><h3>{nearest.name}</h3><p><strong>{nearest.distanceKm.toLocaleString()} km</strong> straight-line from the average registered home location · {nearest.status}</p>{nearest.size!==null&&<p>Reported size: {nearest.size.toLocaleString()} ha</p>}</>:<p>No active fire points returned by the feed. This is not an all-clear.</p>}{feed?.fetchedAt&&<p className="cm-caption">Feed retrieved {new Date(feed.fetchedAt).toLocaleString()}. Source may be delayed.</p>}<a href="https://wildfiresituation.nrs.gov.bc.ca/map" target="_blank" rel="noreferrer">Open official wildfire map ↗</a></section>

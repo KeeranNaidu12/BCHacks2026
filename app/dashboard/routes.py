@@ -1,14 +1,15 @@
 """Read-only captain map APIs, using existing sessions and group ownership."""
 import json
-from flask import Blueprint, jsonify
+from flask import Blueprint, jsonify, request
 from flask_login import login_required
 from geoalchemy2 import Geometry
 from sqlalchemy import cast, func, select
-from app.extensions import db
+from app.extensions import db, limiter
 from app.models import CheckIn, Contact, Flag, Household, Message
 from app.security import require_group_owner
 from app.checkins.service import active_event, main_contacts
 from app.dashboard.wildfires import fetch_fires, nearby_fires
+from simulation.training_replay import training_replay
 
 bp = Blueprint('captain_map', __name__, url_prefix='/api/groups')
 
@@ -103,3 +104,16 @@ def fires(group_id):
         return _response(state='available', fires=nearby_fires(center, records), fetchedAt=fetched)
     except (OSError, ValueError, KeyError, TypeError):
         return _response(state='unavailable', fires=[], fetchedAt=None)
+
+
+@bp.post('/<int:group_id>/map/training')
+@login_required
+@limiter.limit("10 per minute")
+def training(group_id):
+    require_group_owner(group_id)
+    request.max_content_length = 4096
+    try:
+        result = training_replay(request.get_json(silent=True))
+    except ValueError as exc:
+        return _response(error=str(exc)), 400
+    return _response(**result)

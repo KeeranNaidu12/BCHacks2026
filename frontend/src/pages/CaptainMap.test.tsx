@@ -1,7 +1,7 @@
 // The captain dashboard: what the captain sees during a check-in and the actions they can take.
 import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "../api";
 import { loggedIn, mockApi, renderPage } from "../test/render";
@@ -44,6 +44,89 @@ function renderDashboard() {
 async function row(address: string) {
   return (await screen.findByRole("button", { name: address })).closest("li") as HTMLElement;
 }
+
+describe("Captain map training replay", () => {
+  const endpoint = "/api/groups/3/map/training";
+  const start = [-121.443, 52.923];
+  const destination = [-121.429, 52.923];
+  const geometry = { type: "Polygon", coordinates: [[
+    [-121.453, 52.921], [-121.452, 52.921], [-121.452, 52.922], [-121.453, 52.921],
+  ]] };
+  const result = {
+    start, destination, ignitions: [[-121.452, 52.922], [-121.45, 52.915], [-121.425, 52.93]],
+    durationMinutes: 360, travelMinutes: 15, route: { type: "LineString", coordinates: [start, destination] },
+    fireCells: [{ arrivalMinute: 0, geometry }, { arrivalMinute: 30, geometry }],
+  };
+
+  function setGeolocation(callback: Geolocation["getCurrentPosition"]) {
+    const getCurrentPosition = vi.fn(callback);
+    Object.defineProperty(navigator, "geolocation", { configurable: true, value: { getCurrentPosition } });
+    return getCurrentPosition;
+  }
+
+  async function fillReplay() {
+    await userEvent.click(await screen.findByRole("button", { name: "Training replay" }));
+    await userEvent.click(screen.getByRole("button", { name: "Use my location" }));
+    await userEvent.type(screen.getByRole("spinbutton", { name: "Latitude" }), "52.923");
+    await userEvent.type(screen.getByRole("spinbutton", { name: "Longitude" }), "-121.429");
+    await userEvent.click(screen.getByRole("button", { name: "Run simulation" }));
+  }
+
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, "geolocation");
+  });
+
+  it("uses opt-in device location and the designated spot, and replays only the training layer", async () => {
+    const getLocation = setGeolocation((success) => {
+      success({ coords: { longitude: start[0], latitude: start[1] } } as GeolocationPosition);
+    });
+    const api = mockApi({
+      ...loggedIn, "/api/groups/3/map": activeCheckIn, "/api/groups/3/map/fires": fires,
+      [`POST ${endpoint}`]: result,
+    });
+    renderDashboard();
+    await screen.findByRole("button", { name: "Training replay" });
+    expect(getLocation).not.toHaveBeenCalled();
+    await fillReplay();
+
+    expect(api).toHaveBeenCalledWith(endpoint, "POST", { start, destination });
+    await screen.findByRole("img", { name: "Training replay overlay" });
+    expect(screen.getByLabelText("Simulated grid route")).toBeInTheDocument();
+    const spread = screen.getByLabelText("Simulated fire spread");
+    expect(spread.getAttribute("d")?.match(/M/g)).toHaveLength(1);
+    fireEvent.change(screen.getByRole("slider", { name: /Replay minute/ }), { target: { value: "30" } });
+    expect(spread.getAttribute("d")?.match(/M/g)).toHaveLength(2);
+    await userEvent.click(screen.getByRole("button", { name: "Training replay" }));
+    expect(screen.queryByRole("img", { name: "Training replay overlay" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Household check-ins" })).toBeInTheDocument();
+  });
+
+  it("does not fall back to a fabricated start when location access fails", async () => {
+    setGeolocation((_success, failure) => failure?.({ code: 1 } as GeolocationPositionError));
+    const api = mockApi({ ...loggedIn, "/api/groups/3/map": activeCheckIn, "/api/groups/3/map/fires": fires });
+    renderDashboard();
+    await userEvent.click(await screen.findByRole("button", { name: "Training replay" }));
+    await userEvent.click(screen.getByRole("button", { name: "Use my location" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent(/check your browser's location permission/i);
+    expect(screen.getByRole("button", { name: "Run simulation" })).toBeDisabled();
+    expect(api).not.toHaveBeenCalledWith(endpoint, "POST", expect.anything());
+  });
+
+  it("shows fire spread but no route when the planner cannot reach the designated spot", async () => {
+    setGeolocation((success) => success({ coords: { longitude: start[0], latitude: start[1] } } as GeolocationPosition));
+    mockApi({
+      ...loggedIn, "/api/groups/3/map": activeCheckIn, "/api/groups/3/map/fires": fires,
+      [`POST ${endpoint}`]: { ...result, route: null, travelMinutes: null },
+    });
+    renderDashboard();
+    await fillReplay();
+
+    expect(await screen.findByText("No modeled route found to the designated spot.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Simulated fire spread")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Simulated grid route")).not.toBeInTheDocument();
+  });
+});
 
 describe("Captain dashboard", () => {
   beforeEach(() => {

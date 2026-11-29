@@ -150,6 +150,14 @@ a.nav-user { text-decoration: underline; text-underline-offset: 3px; }
 .cm-marker { cursor:pointer; }.cm-marker text,.cm-fire text { fill:var(--white); font-size:13px; font-weight:700; pointer-events:none; }
 .cm-dot { fill:var(--status); stroke:var(--white); stroke-width:2; }.cm-ring { fill:none; stroke:var(--ink); stroke-width:2; }.cm-marker:focus .cm-ring,.cm-marker:focus .cm-dot { stroke:var(--ink); stroke-width:4; }
 .cm-fire path { fill:var(--cm-fire); stroke:var(--white); stroke-width:1; }.cm-order { fill:var(--cm-order); fill-opacity:.18; stroke:var(--cm-order); stroke-width:2; stroke-dasharray:7 5; }
+.cm-training { margin-block:12px; }
+.cm-training-form,.cm-training-result { margin-block:12px; padding:12px; border:1px solid var(--line); border-radius:var(--radius); }
+.cm-training-form fieldset { display:grid; gap:8px; margin-block:10px; min-inline-size:0; }
+.cm-training-form label,.cm-training-result label { display:grid; gap:4px; }
+.cm-training-overlay { pointer-events:none; }
+.cm-training-fire { fill:var(--cm-fire); fill-opacity:.42; }
+.cm-training-route { fill:none; stroke:#6046a4; stroke-width:3; stroke-dasharray:5 4; }
+.cm-training-pin { fill:#6046a4; stroke:var(--white); stroke-width:2; }
 .cm-caption { color:var(--muted); font-size:.85rem; line-height:1.5; }.cm-legend { align-items:center; font-size:.85rem; margin-block:12px; }
 .cm-nearest,.cm-selected { border-top:1px solid var(--line); margin-top:16px; padding-top:16px; }.cm-nearest h3 { margin-block:6px; }
 .cm-warning { border-left:4px solid var(--cm-help); padding:12px; background:var(--white); }
