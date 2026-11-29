@@ -3,12 +3,14 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from importlib.util import find_spec
 from io import StringIO
+from math import sqrt
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from simulation import WildfireSimulation
+from simulation import WildfireSimulation, WindEffect
 from simulation.plot_wildfire import (
+    ask_destination,
     cell_outline_segments,
     cell_vertices,
     find_perimeters,
@@ -17,10 +19,38 @@ from simulation.plot_wildfire import (
     main,
     perimeter_rings_km,
 )
-from simulation.wildfire_simulation import simulate_spread
+from simulation.wildfire_simulation import grid_directions, simulate_spread
 
 
 class SpreadTests(unittest.TestCase):
+    def test_grid_radius_adds_unique_headings_without_repeating_straight_moves(self):
+        for radius, expected in ((1, 8), (2, 16), (3, 32)):
+            with self.subTest(radius=radius):
+                self.assertEqual(len(grid_directions(radius)), expected)
+
+        directions = grid_directions(2)
+        self.assertIn((2, 1), directions)
+        self.assertNotIn((2, 2), directions)
+        self.assertNotIn((0, 0), directions)
+
+    def test_grid_radius_must_be_a_positive_integer(self):
+        for radius in (0, -1, 1.5, True):
+            with self.subTest(radius=radius), self.assertRaisesRegex(ValueError, "Neighbour radius"):
+                grid_directions(radius)
+
+    def test_extra_heading_updates_both_the_footprint_and_the_eta(self):
+        timestamp = datetime(2024, 7, 19, 18)
+        args = ([(0, 0)], timestamp, (0.0018, 0.0009))
+        settings = dict(hours=2.25, speed_m_per_hour=100, cell_size_m=100)
+
+        adjacent_only = WildfireSimulation(*args, **settings, neighbor_radius_cells=1).run()
+        extended = WildfireSimulation(*args, **settings, neighbor_radius_cells=2).run()
+
+        self.assertIsNone(adjacent_only.estimated_arrival)
+        self.assertNotIn((2, 1), adjacent_only.frames[-1][1])
+        self.assertEqual(extended.estimated_arrival, timestamp + timedelta(hours=sqrt(5)))
+        self.assertIn((2, 1), extended.frames[-1][1])
+
     def test_default_frame_spacing_and_neighbor_arrivals(self):
         frames = dict(simulate_spread())
 
@@ -38,6 +68,85 @@ class SpreadTests(unittest.TestCase):
     def test_invalid_grid_step_is_rejected(self):
         with self.assertRaises(ValueError):
             list(simulate_spread(step_minutes=0))
+
+    def test_result_returns_total_and_area_by_hour_without_counting_overlap_twice(self):
+        timestamp = datetime(2024, 7, 19, 18)
+        result = WildfireSimulation(
+            [(0, 0), (0.0001, 0), (0.0009, 0)],
+            timestamp, (0.01, 0), hours=1, step_minutes=30, cell_size_m=50,
+            speed_m_per_hour=0,
+            ignition_times=[timestamp, timestamp, timestamp + timedelta(minutes=30)],
+        ).run()
+
+        self.assertEqual(result.cell_size_m, 50)
+        self.assertEqual(result.burned_area_ha_by_hour, ((0.0, 0.25), (0.5, 0.5), (1.0, 0.5)))
+        self.assertEqual(result.total_burned_area_ha, 0.5)
+
+    def test_result_returns_zero_area_if_no_fire_started_in_the_window(self):
+        timestamp = datetime(2024, 7, 19, 18)
+        result = WildfireSimulation(
+            [(0, 0)], timestamp, (0.01, 0), hours=1,
+            ignition_times=[timestamp + timedelta(hours=2)],
+        ).run()
+
+        self.assertEqual(result.total_burned_area_ha, 0)
+        self.assertTrue(all(area == 0 for _, area in result.burned_area_ha_by_hour))
+
+
+class WindEffectTests(unittest.TestCase):
+    timestamp = datetime(2024, 7, 19, 18, 18, 40, tzinfo=timezone.utc)
+
+    def test_east_wind_adjusts_cardinal_and_diagonal_spread(self):
+        wind = WindEffect(toward_degrees=90)
+
+        for step, expected in (((1, 0), 300), ((0, 1), 150), ((-1, 0), 100), ((1, 1), 256.066)):
+            with self.subTest(step=step):
+                self.assertAlmostEqual(150 * wind.multiplier(*step), expected, places=3)
+
+    def test_wind_rejects_invalid_bearing_and_factors(self):
+        for args in ((-1,), (360,), (90, 0.9), (90, 2, 0), (90, 2, 1.1)):
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                WindEffect(*args)
+        with self.assertRaisesRegex(ValueError, "must have a direction"):
+            WindEffect(0).multiplier(0, 0)
+
+    def test_eta_and_footprint_agree_and_upwind_fire_reaches_later(self):
+        result = WildfireSimulation(
+            [(0, 0), (0.0036, 0)], self.timestamp, (0.0018, 0),
+            hours=2, step_minutes=10, speed_m_per_hour=150,
+            wind=WindEffect(toward_degrees=90),
+        ).run()
+
+        self.assertEqual(
+            result.estimated_arrivals,
+            (self.timestamp + timedelta(minutes=40), self.timestamp + timedelta(hours=2)),
+        )
+        frames = dict(result.frames)
+        self.assertNotIn((2, 0), frames[0.5])
+        self.assertIn((2, 0), frames[2 / 3])
+
+    def test_strength_factors_of_one_match_no_wind(self):
+        args = ([(0, 0)], self.timestamp, (0.0018, 0))
+        calm = WildfireSimulation(*args, hours=1.5).run()
+
+        for neutral in (WindEffect(35, 1, 1), WindEffect.from_speed(35, 0)):
+            with self.subTest(neutral=neutral):
+                self.assertEqual(WildfireSimulation(*args, hours=1.5, wind=neutral).run(), calm)
+
+    def test_steadier_wind_speed_increases_the_directional_effect(self):
+        slower = WindEffect.from_speed(90, 20)
+        faster = WindEffect.from_speed(90, 40)
+
+        self.assertAlmostEqual(150 * slower.multiplier(1, 0), 300)
+        self.assertAlmostEqual(150 * slower.multiplier(-1, 0), 100)
+        self.assertGreater(faster.multiplier(1, 0), slower.multiplier(1, 0))
+        self.assertLess(faster.multiplier(-1, 0), slower.multiplier(-1, 0))
+        self.assertAlmostEqual(faster.multiplier(0, 1), 1)
+
+    def test_wind_speed_must_be_finite_and_nonnegative(self):
+        for speed in (-1, float("inf"), float("nan")):
+            with self.subTest(speed=speed), self.assertRaisesRegex(ValueError, "Wind speed"):
+                WindEffect.from_speed(90, speed)
 
 
 class TargetArrivalTests(unittest.TestCase):
@@ -217,6 +326,38 @@ class FireDatasetTests(unittest.TestCase):
                 main()
             self.assertEqual(error.exception.code, 2)
             self.assertIn("fire count must be a positive integer", stderr.getvalue())
+
+    def test_destination_prompt_accepts_coordinates_or_a_random_slot(self):
+        with patch("builtins.input", side_effect=[" -121.42 52.93 ", "", "oops"]):
+            self.assertEqual(ask_destination(1), (-121.42, 52.93))
+            self.assertIsNone(ask_destination(2))
+            with self.assertRaisesRegex(ValueError, "longitude latitude"):
+                ask_destination(3)
+
+    def test_evacuation_count_must_be_positive(self):
+        with (
+            patch("sys.argv", ["plot_wildfire", "--evacuation-count", "0"]),
+            patch("sys.stderr", new_callable=StringIO) as stderr,
+            self.assertRaises(SystemExit),
+        ):
+            main()
+        self.assertIn("--evacuation-count must be a positive integer", stderr.getvalue())
+
+    def test_wind_requires_bearing_and_a_speed_or_factors(self):
+        for args, message in (
+            (["--wind-factors", "2", "0.5"], "--wind-factors requires --wind-toward"),
+            (["--wind-speed-kmh", "20"], "--wind-speed-kmh requires --wind-toward"),
+            (["--wind-toward", "90"], "--wind-toward requires --wind-speed-kmh or --wind-factors"),
+        ):
+            with (
+                self.subTest(args=args),
+                patch("sys.argv", ["plot_wildfire", *args]),
+                patch("sys.stderr", new_callable=StringIO) as stderr,
+                self.assertRaises(SystemExit) as error,
+            ):
+                main()
+            self.assertEqual(error.exception.code, 2)
+            self.assertIn(message, stderr.getvalue())
 
     def test_model_draw_of_zero_is_not_replaced_with_an_ignition(self):
         with (
