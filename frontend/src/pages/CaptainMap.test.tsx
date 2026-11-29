@@ -1,11 +1,23 @@
 // The captain dashboard: what the captain sees during a check-in and the actions they can take.
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "../api";
 import { loggedIn, mockApi, renderPage } from "../test/render";
 import CaptainMap from "./CaptainMap";
+
+// jsdom has no PointerEvent. A MouseEvent with a pointerId is all the map's drag code reads.
+if (!("PointerEvent" in window)) {
+  class PointerEvent extends MouseEvent {
+    pointerId: number;
+    constructor(type: string, init: PointerEventInit = {}) {
+      super(type, init);
+      this.pointerId = init.pointerId ?? 0;
+    }
+  }
+  Object.assign(window, { PointerEvent });
+}
 
 const counts = { SAFE: 1, HELP: 1, NO_REPLY: 0, AWAY: 0, UNCLEAR: 0, NOT_CHECKED_IN: 0 };
 const help = {
@@ -133,6 +145,37 @@ describe("Captain dashboard", () => {
     await user.click(screen.getByRole("button", { name: "Homes" }));
     await user.click(screen.getByRole("button", { name: "Hide streets" }));
     expect(screen.getByText(/Coordinate view; streets hidden/)).toBeInTheDocument();
+  });
+
+  it("moves the map by dragging, without selecting the home under the pointer", async () => {
+    const mapped = {
+      ...activeCheckIn, center: [49.88, -119.49],
+      households: [{ ...help, lat: 49.88, lng: -119.49 }, { ...safe, lat: 49.881, lng: -119.491 }],
+    };
+    mockApi({ ...loggedIn, "/api/groups/3/map": mapped, "/api/groups/3/map/fires": fires });
+    renderDashboard();
+
+    const marker = await screen.findByRole("button", { name: "102 Demo St, Kelowna: Need help" });
+    const map = marker.closest("svg") as SVGSVGElement;
+    const before = marker.getAttribute("transform");
+
+    fireEvent.pointerDown(marker, { pointerId: 1, button: 0, clientX: 300, clientY: 200 });
+    fireEvent.pointerMove(map, { pointerId: 1, clientX: 302, clientY: 201 });  // a 2 px wobble: still a click, not a drag
+    expect(marker.getAttribute("transform")).toBe(before);
+    fireEvent.pointerMove(map, { pointerId: 1, clientX: 200, clientY: 150 });
+    expect(map).toHaveClass("cm-dragging");
+    fireEvent.pointerUp(map, { pointerId: 1, clientX: 200, clientY: 150 });
+    fireEvent.click(marker);  // the click a browser sends at the end of the drag
+
+    const [x, y] = (marker.getAttribute("transform") ?? "").match(/-?[\d.]+/g)!.map(Number);
+    const [x0, y0] = (before ?? "").match(/-?[\d.]+/g)!.map(Number);
+    expect(x - x0).toBeCloseTo(-100, 0);  // the map followed the pointer
+    expect(y - y0).toBeCloseTo(-50, 0);
+    expect(map).not.toHaveClass("cm-dragging");
+    expect(document.querySelector(".cm-chosen")).toBeNull();  // the drag didn't select the home
+
+    fireEvent.click(marker);  // a plain click still selects it
+    expect(document.querySelector(".cm-chosen")).toHaveTextContent("102 Demo St, Kelowna");
   });
 
   it("shows when the check-in started and when each household replied", async () => {

@@ -138,6 +138,10 @@ a.nav-user { text-decoration: underline; text-underline-offset: 3px; }
 .cm-map-controls { margin-block:12px; }
 .cm-map-controls .button { min-width:44px; }
 .cm-map { width:100%; height:auto; display:block; border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; }
+/* Drag to pan: grab cursor, and stop the page scrolling or text selecting while the finger or mouse moves the map. */
+.cm-draggable { cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; }
+.cm-dragging { cursor:grabbing; }
+.cm-dragging image { pointer-events:none; }
 .cm-map-bg,.cm-empty { fill:var(--sage-light); background:var(--sage-light); }
 .cm-empty { padding:40px 20px; min-height:180px; border-radius:var(--radius); }
 .cm-status { display:inline-flex; gap:6px; align-items:center; font-weight:650; font-size:.85rem; color:var(--status); }

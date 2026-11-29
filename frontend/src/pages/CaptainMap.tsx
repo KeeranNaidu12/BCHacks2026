@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { useTitle } from "../useTitle";
@@ -18,6 +18,9 @@ const statuses: Status[] = ["SAFE", "HELP", "NO_REPLY", "AWAY", "UNCLEAR", "NOT_
 const labels: Record<Status, string> = {SAFE:"Safe", HELP:"Need help", NO_REPLY:"No reply", AWAY:"Away", UNCLEAR:"Unclear", NOT_CHECKED_IN:"Not checked in"};
 const symbols: Record<Status, string> = {SAFE:"✓", HELP:"!", NO_REPLY:"…", AWAY:"↗", UNCLEAR:"?", NOT_CHECKED_IN:"–"};
 const width=720, height=440;
+const minZoom=4, maxZoom=17;
+/** Pointer movement (in screen pixels) before a press counts as a drag rather than a click. */
+const dragThreshold=4;
 function project(lat: number, lng: number, zoom: number): Point {
   const scale=256*2**zoom;
   const sin=Math.sin(Math.max(-85, Math.min(85,lat))*Math.PI/180);
@@ -52,7 +55,32 @@ function MapView({data, fires, selected, onSelect}:{data:Snapshot; fires:Fire[];
   const [zoom,setZoom]=useState(12);
   const [tiles,setTiles]=useState(true);
   const [tileFailed,setTileFailed]=useState(false);
+  const [dragging,setDragging]=useState(false);
+  const svgRef=useRef<SVGSVGElement>(null);
+  // Where a drag started: pointer position, map centre in pixels, and whether it has moved enough to count.
+  const drag=useRef<{id:number;x:number;y:number;cx:number;cy:number;moved:boolean}|null>(null);
+  const justDragged=useRef(false);
   const center=view ?? data.center;
+  const centerPx=center ? project(...center,zoom) : null;
+  // Scroll to zoom, keeping the point under the cursor in place. Added by hand because React's
+  // onWheel is passive, so it can't stop the page from scrolling.
+  useEffect(()=>{
+    const svg=svgRef.current;
+    if(!svg||!centerPx) return;
+    const onWheel=(e:WheelEvent)=>{
+      e.preventDefault();
+      const next=Math.max(minZoom,Math.min(maxZoom,zoom+(e.deltaY<0?1:-1)));
+      if(next===zoom) return;
+      const rect=svg.getBoundingClientRect(), k=width/(rect.width||width);
+      const mx=(e.clientX-rect.left)*k-width/2, my=(e.clientY-rect.top)*k-height/2;
+      const under=unproject(centerPx[0]+mx,centerPx[1]+my,zoom);
+      const [ux,uy]=project(...under,next);
+      setView(unproject(ux-mx,uy-my,next));
+      setZoom(next);
+    };
+    svg.addEventListener("wheel",onWheel,{passive:false});
+    return()=>svg.removeEventListener("wheel",onWheel);
+  },[zoom,centerPx?.[0],centerPx?.[1]]);
   if (!center) return <div className="cm-empty">No geocoded household addresses yet. The map will appear once locations are available.</div>;
   const [cx,cy]=project(...center,zoom), left=cx-width/2, top=cy-height/2;
   const xy=(lat:number,lng:number):Point=>{const [x,y]=project(lat,lng,zoom);return [x-left,y-top]};
@@ -63,10 +91,35 @@ function MapView({data, fires, selected, onSelect}:{data:Snapshot; fires:Fire[];
   }
   const polygons=data.orderPolygon ? (data.orderPolygon.type==="Polygon"?[data.orderPolygon.coordinates]:data.orderPolygon.coordinates):[];
   const pan=(dx:number,dy:number)=>setView(unproject(cx+dx,cy+dy,zoom));
+  // Drag to move the map, with a mouse or a finger. Screen pixels are scaled to map units,
+  // because the SVG is drawn smaller than 720 px wide on phones.
+  const scale=()=>{const w=svgRef.current?.getBoundingClientRect().width;return w?width/w:1};
+  const onPointerDown=(e:React.PointerEvent<SVGSVGElement>)=>{
+    if(e.button!==0) return;
+    drag.current={id:e.pointerId,x:e.clientX,y:e.clientY,cx,cy,moved:false};
+  };
+  const onPointerMove=(e:React.PointerEvent<SVGSVGElement>)=>{
+    const d=drag.current;
+    if(!d||d.id!==e.pointerId) return;
+    const dx=e.clientX-d.x, dy=e.clientY-d.y;
+    if(!d.moved){
+      if(Math.hypot(dx,dy)<dragThreshold) return;
+      d.moved=true;setDragging(true);
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    }
+    const k=scale();
+    setView(unproject(d.cx-dx*k,d.cy-dy*k,zoom));
+  };
+  const endDrag=(e:React.PointerEvent<SVGSVGElement>)=>{
+    const d=drag.current;
+    if(!d||d.id!==e.pointerId) return;
+    justDragged.current=d.moved;  // so releasing a drag over a marker doesn't select it
+    drag.current=null;setDragging(false);
+  };
   return <>
     <div className="cm-map-controls" aria-label="Map controls">
-      <button className="button outline" onClick={()=>setZoom(z=>Math.min(17,z+1))} aria-label="Zoom in">+</button>
-      <button className="button outline" onClick={()=>setZoom(z=>Math.max(4,z-1))} aria-label="Zoom out">−</button>
+      <button className="button outline" onClick={()=>setZoom(z=>Math.min(maxZoom,z+1))} aria-label="Zoom in">+</button>
+      <button className="button outline" onClick={()=>setZoom(z=>Math.max(minZoom,z-1))} aria-label="Zoom out">−</button>
       <button className="button outline" onClick={()=>pan(-150,0)} aria-label="Pan west">←</button>
       <button className="button outline" onClick={()=>pan(150,0)} aria-label="Pan east">→</button>
       <button className="button outline" onClick={()=>pan(0,-150)} aria-label="Pan north">↑</button>
@@ -75,14 +128,17 @@ function MapView({data, fires, selected, onSelect}:{data:Snapshot; fires:Fire[];
       {fires[0] && <button className="button outline" onClick={()=>{setView([fires[0].lat,fires[0].lng]);setZoom(10)}}>Nearest fire</button>}
       <button className="button outline" aria-pressed={tiles} onClick={()=>{setTiles(t=>!t);setTileFailed(false)}}>{tiles?"Hide streets":"Show streets"}</button>
     </div>
-    <svg className="cm-map" viewBox={`0 0 ${width} ${height}`} role="group" aria-label="Map of registered home addresses and reported fire locations">
+    <svg ref={svgRef} className={`cm-map cm-draggable${dragging?" cm-dragging":""}`} viewBox={`0 0 ${width} ${height}`} role="group"
+      aria-label="Map of registered home addresses and reported fire locations. Drag to move, scroll to zoom, or use the buttons above."
+      onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={endDrag} onPointerCancel={endDrag}
+      onClickCapture={e=>{if(justDragged.current){justDragged.current=false;e.stopPropagation()}}}>
       <rect width={width} height={height} className="cm-map-bg"/>
       {tiles && tileList.map(t=><image key={t.url} href={t.url} x={t.x} y={t.y} width={256} height={256} onError={()=>setTileFailed(true)}/>)}
       {polygons.map((poly,i)=><path key={i} className="cm-order" fillRule="evenodd" d={poly.map(ring=>ring.map((p,j)=>`${j?"L":"M"}${xy(p[1],p[0]).join(" ")}`).join(" ")+" Z").join(" ")}/>)}
       {fires.map(f=>{const [x,y]=xy(f.lat,f.lng);return <g key={f.id} className="cm-fire" transform={`translate(${x} ${y})`}><title>{f.name}: {f.status}</title><path d="M0 -11 L10 9 H-10 Z"/><text y={5} textAnchor="middle">!</text></g>})}
       {data.households.filter(h=>h.lat!==null&&h.lng!==null).map(h=>{const [x,y]=xy(h.lat!,h.lng!);return <g key={h.id} transform={`translate(${x} ${y})`} className={`cm-marker cm-${h.status}`} role="button" tabIndex={x>=0&&x<=width&&y>=0&&y<=height?0:-1} aria-label={`${h.address}: ${labels[h.status]}`} onClick={()=>onSelect(h.id)} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onSelect(h.id)}}}><title>{h.address}: {labels[h.status]}</title>{(h.priority||selected===h.id)&&<circle r={selected===h.id?17:15} className="cm-ring"/>}<circle r={11} className="cm-dot"/><text y={4} textAnchor="middle">{symbols[h.status]}</text></g>})}
     </svg>
-    <p className="cm-caption">{tiles?<>Map tiles © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>. </>:"Coordinate view; streets hidden. "}{tileFailed&&"Some map tiles are unavailable. "}Markers show registered homes, not live resident locations. Fire triangles are reported points, not perimeters.</p>
+    <p className="cm-caption">{tiles?<>Map tiles © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>. </>:"Coordinate view; streets hidden. "}{tileFailed&&"Some map tiles are unavailable. "}Drag the map to move it and scroll to zoom. Markers show registered homes, not live resident locations. Fire triangles are reported points, not perimeters.</p>
   </>;
 }
 
