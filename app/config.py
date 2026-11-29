@@ -33,6 +33,8 @@ class Config:
         self.TWILIO_FROM_NUMBER = os.environ.get("TWILIO_FROM_NUMBER", "")
         self.REMINDER_AFTER_MINUTES = int(os.environ.get("REMINDER_AFTER_MINUTES", "10"))
         self.CAPTAIN_ALERT_AFTER_MINUTES = int(os.environ.get("CAPTAIN_ALERT_AFTER_MINUTES", "20"))
+        self.CAPTAIN_ALERT_NUMBER = os.environ.get("CAPTAIN_ALERT_NUMBER", "")  # until users have phones
+        self.WORKER_POLL_SECONDS = float(os.environ.get("WORKER_POLL_SECONDS", "2"))
         self.RETENTION_HOURS = int(os.environ.get("RETENTION_HOURS", "72"))
         self.TRUST_PROXY = _bool("TRUST_PROXY")  # true behind ngrok / the host
         self.SESSION_COOKIE_HTTPONLY = True
