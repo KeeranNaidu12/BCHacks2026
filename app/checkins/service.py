@@ -109,9 +109,9 @@ def all_clear(event: Event) -> None:
 def get_alert_recipients(event: Event) -> list[str]:
     """Phone numbers for captain alerts.
 
-    The ONLY place that decides who the captain is, so option C (ranked captains,
-    acting captain) changes this function and nothing else in B's code.
-    Today users have no phone column, so it falls back to CAPTAIN_ALERT_NUMBER.
+    The one place that decides who gets captain alerts, so option C (ranked
+    captains, acting captain) changes this function. Captains give a phone at
+    signup; CAPTAIN_ALERT_NUMBER is only a fallback for demo data.
     """
     captain = event.group.captain
     encrypted = getattr(captain, "phone_encrypted", None)
