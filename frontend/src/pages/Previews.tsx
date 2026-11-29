@@ -63,42 +63,6 @@ export function PreviewJoin() {
   );
 }
 
-export function PreviewGroups() {
-  useTitle("Neighbourhoods");
-  return (
-    <main className="wrap workspace">
-      <p className="eyebrow">Community first</p>
-      <h1>Your neighbourhoods.</h1>
-      <p className="preview-note">Design preview — no account or database connection.</p>
-      <Link className="button primary" to="/preview/groups/create">
-        Create a neighbourhood
-      </Link>
-      <section className="panel">
-        <h2>Your groups</h2>
-        <p>No group data connected.</p>
-        <Link to="/preview/dashboard">View dashboard layout</Link>
-      </section>
-    </main>
-  );
-}
-
-export function PreviewCreateGroup() {
-  useTitle("Create a neighbourhood");
-  return (
-    <main className="form-panel">
-      <p className="eyebrow">Community first</p>
-      <h1>Create a neighbourhood.</h1>
-      <p className="preview-note">Preview only. Use sample details.</p>
-      <PreviewForm submitLabel="Create group">
-        <label htmlFor="group">Neighbourhood name</label>
-        <input id="group" required />
-        <label htmlFor="keyword">Join keyword</label>
-        <input id="keyword" required />
-      </PreviewForm>
-    </main>
-  );
-}
-
 export function PreviewHouseholds() {
   useTitle("Households");
   return (
@@ -127,7 +91,7 @@ export function PreviewDashboard() {
       <h1>Your neighbourhood.</h1>
       <p className="preview-note">Design preview — no live event, no SMS, no real household data.</p>
       <div className="actions">
-        <Link className="button outline" to="/preview/groups">
+        <Link className="button outline" to="/groups">
           Groups
         </Link>
         <Link className="button outline" to="/preview/households">

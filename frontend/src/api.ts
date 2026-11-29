@@ -2,6 +2,14 @@
 // that changes data, the CSRF token Flask expects in the X-CSRFToken header.
 
 export type User = { id: number; name: string; email: string };
+export type Group = {
+  id: number;
+  name: string;
+  joinKeyword: string;
+  householdCount: number;
+  checkInActive: boolean;
+  createdAt: string;
+};
 export type FieldErrors = Record<string, string[]>;
 
 type ErrorBody = { error?: string; errors?: FieldErrors };

@@ -32,8 +32,8 @@ export default function Signup() {
     try {
       const data = await api<{ user: User }>("/api/signup", "POST", values);
       setUser(data.user);
-      flashNext({ text: "Your captain account is ready.", kind: "info" });
-      navigate("/");
+      flashNext({ text: "Your captain account is ready. Create your first group to get started.", kind: "info" });
+      navigate("/groups");
     } catch (err) {
       if (err instanceof ApiError) setErrors(err.fieldErrors);
       else setError("Couldn't reach Roll Call. Check your connection and try again.");

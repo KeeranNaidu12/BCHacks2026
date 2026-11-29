@@ -19,7 +19,7 @@ class SpaTests(unittest.TestCase):
         self.dist.cleanup()
 
     def test_pages_return_the_react_app(self):
-        for path in ("/", "/login", "/signup", "/account", "/preview/dashboard", "/no-such-page"):
+        for path in ("/", "/login", "/signup", "/account", "/groups", "/groups/new", "/groups/3/edit", "/preview/dashboard", "/no-such-page"):
             with self.subTest(path=path):
                 response = self.client.get(path)
                 self.assertEqual(response.status_code, 200)
