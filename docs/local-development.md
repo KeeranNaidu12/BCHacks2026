@@ -2,92 +2,96 @@
 
 [Documentation index](README.md) · [Project README](../README.md)
 
-## Prerequisites
+Everything runs in Docker, so the only thing you need installed is **Docker Desktop** (or Docker with the Compose plugin). You don't need Python, Node.js or PostgreSQL on your machine.
 
-- Python 3.12
-- Docker with the Compose plugin
-- A local PostgreSQL port of `5432` available for Compose
+Run every command from the repository root. They work the same in Windows cmd, PowerShell, macOS and Linux unless noted.
 
-The [Compose file](../docker-compose.yml) starts **only PostGIS** in this checkout. Run Flask on the host. The Redis, worker, and SMS services are not set up here yet.
+## 1. Create `.env`
 
-## Start the database and the Flask app
+Copy the example:
 
-Run these commands from the repository root in PowerShell.
-
-1. If `.env` is missing, copy the example. Set a local secret key and database password, and make sure the credentials in `DATABASE_URL` match the database settings.
-
-   ```powershell
-   Copy-Item .env.example .env
-   ```
-
-   Keep `.env` local. Use [`.env.example`](../.env.example) for the variable names, not for production credentials.
-2. Create a Python environment and start the database.
-
-   ```powershell
-   python -m venv .venv
-   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-   docker compose up -d db
-   ```
-
-3. Export the Flask settings in the same shell. Replace the two placeholders with the values from your `.env`. Compose reads `.env` for the database container, but the Flask app reads its settings from the host process environment.
-
-   ```powershell
-   $env:SECRET_KEY = "your local secret key"
-   $env:DATABASE_URL = "your DATABASE_URL from .env"
-   .\.venv\Scripts\python.exe scripts/init_db.py
-   .\.venv\Scripts\python.exe -m flask --app wsgi run --host 127.0.0.1 --port 5000
-   ```
-
-   On macOS or Linux, use `.venv/bin/python` instead and export `SECRET_KEY` and `DATABASE_URL` in your shell.
-
-4. Open [http://127.0.0.1:5000](http://127.0.0.1:5000). The page is the app's landing page, not a live check-in dashboard.
-
-If the database connection fails on the first run, check `docker compose logs db` and retry the initialization once the database is ready. The `--reset` option drops tables; don't use it against a shared database.
-
-## Run the React frontend
-
-The captain website is a React + TypeScript app in `frontend/`. It needs Node.js 20 or newer.
-
-**While developing** (live reload), run Flask and the React dev server side by side:
-
-```bash
-# terminal 1: Flask API on :5000
-set -a; source .env; set +a
-flask --app wsgi run --debug
-
-# terminal 2: React on :5173 (forwards /api calls to Flask)
-cd frontend
-npm install        # first time only
-npm run dev
+```
+copy .env.example .env        # Windows
+cp .env.example .env          # macOS / Linux
 ```
 
-Open http://127.0.0.1:5173.
+Then fill in three values. `SECRET_KEY` can be any long random string. The two phone keys protect stored phone numbers: generate them once and don't change them afterwards, or stored numbers can't be read.
 
-**To serve everything from Flask** (like the deployed site), build once and open http://127.0.0.1:5000:
-
-```bash
-cd frontend && npm run build
+```
+python -c "import secrets; print(secrets.token_hex(32))"
+python -c "import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())"
 ```
 
-`npm run build` also type-checks the code. The build output (`frontend/dist/`) is not committed.
+The first prints a `PHONE_HASH_KEY`, the second a `PHONE_ENC_KEY` (a Fernet key). Both use only the Python standard library.
 
-## Run the tests
+Leave `SMS_PROVIDER=mock` and `AI_PROVIDER=none` for now: texts are printed in the worker's log instead of sent, and no AI key is needed. Keep `.env` out of git; it's already in `.gitignore`.
 
-The tests use a separate database, so they never touch your local data. Create it once, after `docker compose up -d`:
+## 2. Start everything
 
-```bash
+```
+docker compose up -d --build
+```
+
+This starts five containers:
+
+| Service | What it does | Address |
+| --- | --- | --- |
+| `db` | PostgreSQL 16 with PostGIS | `localhost:5432` |
+| `redis` | Rate-limit counters | `localhost:6379` |
+| `backend` | Flask API and the Twilio webhook; creates the tables on start | http://localhost:5000 |
+| `worker` | Sends queued texts, reminders and captain alerts, runs the AI reader | (no port) |
+| `frontend` | React dev server with live reload; forwards `/api` to the backend | http://localhost:5173 |
+
+Open **http://localhost:5173**, sign up as a captain, create a group and add households. Source folders are mounted into the containers, so code changes reload without a rebuild.
+
+Useful commands:
+
+```
+docker compose logs -f worker        # see the texts the mock provider "sends"
+docker compose logs -f backend       # API requests and errors
+docker compose down                  # stop everything (data is kept)
+docker compose exec backend python scripts/init_db.py --reset    # drop and recreate all tables
+```
+
+`--reset` deletes all data. There's no migration tool, so use it after changing `app/models.py`.
+
+To try a check-in end to end without Twilio, see [SMS check-ins](sms-setup.md#1-try-it-with-the-mock-provider-no-twilio). For a ready-made map with sample households, see the [isolated demo](captain-map.md#isolated-demo).
+
+## 3. Run the tests
+
+The backend tests use their own database, so they never touch your data. Create it once:
+
+```
 docker compose exec db createdb -U rollcall rollcall_test
 ```
 
-Set `TEST_DATABASE_URL` in `.env` (see `.env.example`), then run:
+Use your `POSTGRES_USER` from `.env` if you changed it. "Already exists" is fine.
 
-```bash
-set -a; source .env; set +a
-python -m unittest discover tests
+Then:
+
+```
+docker compose exec backend python -m unittest discover tests
+docker compose exec backend python -m unittest discover -s simulation
+docker compose exec frontend npm run typecheck
+docker compose exec frontend npm test
 ```
 
-Without `TEST_DATABASE_URL`, the database tests are skipped rather than failed.
+The backend container already has `TEST_DATABASE_URL` set. If you run the tests outside Docker without it, the database tests are skipped rather than failed, so a "passing" run proves little.
 
-## Run the simulation separately
+## 4. Score the AI reader
 
-The simulation doesn't need the database, Flask, or Twilio. See the [wildfire simulation guide](wildfire-simulation.md) for its requirements and commands.
+`eval/cases.csv` holds labelled replies. The eval runs each one through the same steps as the app (keywords, then the AI, then the safety rules) and compares the status and flags FireWatch would store with the expected answer:
+
+```
+docker compose exec backend python eval/run_eval.py
+```
+
+It needs `AI_PROVIDER=groq` and `GROQ_API_KEY` in `.env`, and makes one real Groq call per reply that isn't a bare keyword. After editing `.env`, run `docker compose up -d` so the containers pick up the new values; `docker compose restart` doesn't reload `.env`.
+
+## 5. Run the simulation separately
+
+The simulation doesn't need the database, Flask or Twilio. See the [wildfire simulation guide](wildfire-simulation.md).
+
+## Production build
+
+`Dockerfile.render` builds the React app and serves it from Flask with gunicorn, with the worker running in the same container. `render.yaml` deploys it to Render with Postgres and Key Value. The comments in both files explain each setting.

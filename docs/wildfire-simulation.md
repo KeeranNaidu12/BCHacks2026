@@ -52,4 +52,4 @@ These times are for the demo, not an evacuation forecast.
 python -m unittest discover -s simulation -v
 ```
 
-If a teammate can't open the plot, record the operating system, repo commit, `python --version`, `python -m pip show matplotlib`, the command they ran, and the full error. A missing Matplotlib package and an unavailable graphical backend are different problems.
+If the plot won't open, note the operating system, repo commit, `python --version`, `python -m pip show matplotlib`, the command you ran, and the full error. A missing Matplotlib package and an unavailable graphical backend are different problems.

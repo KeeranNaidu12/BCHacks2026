@@ -49,20 +49,6 @@ describe("App", () => {
     expect(await screen.findByRole("heading", { name: "Page not found." })).toBeInTheDocument();
   });
 
-  it("sends old preview links to the real pages", async () => {
-    mockApi(loggedOut);
-    renderApp("/preview/join");
-
-    expect(await screen.findByRole("heading", { name: "Join your neighbourhood." })).toBeInTheDocument();
-  });
-
-  it("still shows the design preview of the dashboard", async () => {
-    mockApi(loggedOut);
-    renderApp("/preview/dashboard");
-
-    expect(await screen.findByRole("heading", { name: "Your neighbourhood." })).toBeInTheDocument();
-  });
-
   it("shows a captain their groups link and name, and logs them out", async () => {
     const api = mockApi({ ...loggedIn, "/api/groups": { groups: [] }, "POST /api/logout": { ok: true } });
     renderApp("/groups");

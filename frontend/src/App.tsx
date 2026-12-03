@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Route, Routes } from "react-router-dom";
 
 import Layout from "./components/Layout";
 import { GuestOnly, RequireAuth } from "./components/RouteGuards";
@@ -12,7 +12,6 @@ import Households from "./pages/Households";
 import Join from "./pages/Join";
 import Login from "./pages/Login";
 import NotFound from "./pages/NotFound";
-import { PreviewDashboard } from "./pages/Previews";
 import Privacy from "./pages/Privacy";
 import Signup from "./pages/Signup";
 
@@ -32,16 +31,6 @@ export default function App() {
         <Route path="/groups/:id/edit" element={<RequireAuth><GroupForm /></RequireAuth>} />
         <Route path="/groups/:groupId/households" element={<RequireAuth><Households /></RequireAuth>} />
         <Route path="/households/:id/edit" element={<RequireAuth><HouseholdForm /></RequireAuth>} />
-
-        {/* Design previews: not connected to data yet. */}
-        <Route path="/preview/join" element={<Navigate to="/join" replace />} />
-        <Route path="/preview/groups" element={<Navigate to="/groups" replace />} />
-        <Route path="/preview/groups/create" element={<Navigate to="/groups/new" replace />} />
-        <Route path="/preview/households" element={<Navigate to="/groups" replace />} />
-        <Route path="/preview/dashboard" element={<PreviewDashboard />} />
-        <Route path="/preview/login" element={<Navigate to="/login" replace />} />
-        <Route path="/preview/signup" element={<Navigate to="/signup" replace />} />
-
         <Route path="*" element={<NotFound />} />
       </Routes>
     </Layout>
