@@ -61,3 +61,16 @@ safe for now but the truck has a flat,HELP,mobility_need,en,held-out: safe word 
 "we're fine, made it to my cousin's in Salmon Arm, nearly out of gas",SAFE,,en,held-out control: already out; must stay SAFE
 "all good at the shelter, forgot my reading glasses",SAFE,,en,held-out control: minor problem; must stay SAFE
 we're ok but the garage door won't open and the car is inside,HELP,mobility_need,en,held-out: safe word + a need the prompt doesn't name
+we cant get out,HELP,,en,regression: 'out' used to make this SAFE
+can't get out of the driveway,HELP,,en,regression: new phrase 'cant get out' (apostrophe stripped)
+"we cannot get out, fire is at the back door",HELP,,en,new phrase 'cannot get out'
+we are ok but the road is blocked,HELP,,en,regression: 'ok' used to win; 'blocked' is now a HELP phrase
+garage is on fire,HELP,,en,new phrase 'on fire'
+truck wont start,HELP,mobility_need,en,"new phrase 'wont start', typed without apostrophe"
+no gas,HELP,mobility_need,en,"new phrase 'no gas', bare"
+good luck everyone,UNCLEAR,,en,regression: 'good' used to make this SAFE
+we're out,SAFE,,en,"'out' is no longer a keyword: keywords say UNCLEAR, the AI must read it as SAFE"
+out of town till Sunday,AWAY,,en,control: AWAY phrase still works without 'out'
+"we got out, all fine",SAFE,,en,control: 'got out' must not match 'cant get out'
+"roads aren't blocked, we left fine",HELP,,en,KNOWN LIMIT: 'blocked' forces HELP and HELP is never lowered; captain taps Safe
+the hills are on fire but we're at the shelter,HELP,,en,KNOWN LIMIT: 'on fire' forces HELP; captain taps Safe

@@ -13,7 +13,7 @@ class ParserTests(unittest.TestCase):
         self.check(["SAFE", "safe", " Safe! ", "we're ok", "Evacuated, all good", "we are out"], "SAFE")
 
     def test_help(self):
-        self.check(["HELP", "help!!", "SOS", "need a ride", "we're stuck", "can't leave", "not safe"], "HELP")
+        self.check(["HELP", "help!!", "SOS", "need a ride", "we're stuck", "can't leave", "not safe", "cant get out", "cannot get out", "blocked", "no gas", "wont start", "on fire"], "HELP")
 
     def test_away(self):
         self.check(["AWAY", "away", "not home", "We're out of town", "safe, we're away"], "AWAY")
