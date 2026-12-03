@@ -1,70 +1,39 @@
-# Task 13 — historical context and training boundary
+# Training boundaries
 
-Uses the existing CSV dataset and `simulation.plot_wildfire` data readers. No dataset
-or simulator files are copied, changed, or duplicated.
+[Documentation index](README.md) · [Captain dashboard and demo](captain-map.md)
 
-- `app/geo.py`: validates WGS84 Polygon/MultiPolygon GeoJSON, drops optional Z
-  coordinates, checks topology in PostGIS, and stores a geography MultiPolygon
-  in `events.order_polygon`.
-- `scripts/load_orders.py`: imports a single historical or synthetic polygon into
-  the isolated mock demo. The caller must supply a verified historical evacuation
-  boundary if claiming historical order data. Fire perimeters are not orders.
-- `scripts/replay.py`: reads the recorded 2023 McDougall Creek ignition and
-  perimeter size via existing simulation data readers. The separate dashboard
-  rectangle is hand-authored around the six synthetic demo household locations.
-  No wildfire forecasts or evacuation recommendations are generated.
-- `frontend/src/pages/CaptainMap.tsx`: only the replay legend changes to
-  "Training boundary (not an official order)". If you have edited this file since
-  the uploaded snapshot, merge that one text change instead of overwriting it.
-- `tests/test_geo_replay.py`: four offline structure/reference tests.
+Each check-in event can store an evacuation boundary (`events.order_polygon`, a PostGIS MultiPolygon). A boundary loaded by these scripts is drawn on the dashboard and labelled **"Training boundary (not an official order)"**. FireWatch does not monitor or import real evacuation orders; these tools exist so captains can practise with one on the map.
 
-## Preview (no DB or API key needed)
+Both scripts write only to the [isolated demo](captain-map.md#isolated-demo): they refuse to run unless they're inside the demo stack, with mock SMS and the synthetic demo group.
 
-From the repository root:
+## Preview the historical context (no database needed)
 
-```powershell
+```
 python scripts/replay.py
-python -m unittest discover -s tests -p test_geo_replay.py -v
 ```
 
-## Apply to isolated demo
+This reads the recorded 2023 McDougall Creek ignition and its perimeter size from the `dataset/` CSVs, using the simulation's data readers, and prints them as JSON with the training boundary it would draw. Nothing is written.
 
-With Docker Desktop running, start the existing demo:
+## Draw the demo boundary
 
-```powershell
-python scripts/start_demo.py
+With the demo running (`python scripts/start_demo.py`):
+
 ```
-
-Use a separate terminal if necessary. Run from the repository root:
-
-```powershell
 docker compose -p rollcall-demo --env-file .env.demo -f docker-compose.demo.yml exec -T backend python scripts/replay.py --apply
 ```
 
-Open the dashboard URL printed by the script. Log in using the credentials from
-`start_demo.py`. Refresh the page. The dashed training boundary should appear
-around the fictional homes. Existing active check-in statuses are preserved.
-If a previous check-in ended, the script creates a new training event with
-NO_REPLY statuses. The script queues no messages. The demo still runs its
-existing mock worker. Never use these scripts against the production database.
+This saves a hand-drawn rectangle around the six demo households to the demo's running check-in. If no check-in is running, it starts a training one with every household at no reply. It queues no texts. Refresh the dashboard to see the dashed boundary.
 
-To load a separate, verified historical evacuation boundary in GeoJSON format
-(copy it inside the repo first):
+## Load your own boundary
 
-```powershell
-docker compose -p rollcall-demo --env-file .env.demo -f docker-compose.demo.yml exec -T backend python scripts/load_orders.py dataset/orders/example.geojson --apply
+Put a single GeoJSON Polygon, MultiPolygon or Feature in EPSG:4326 (longitude, latitude) inside the repository, then:
+
+```
+docker compose -p rollcall-demo --env-file .env.demo -f docker-compose.demo.yml exec -T backend python scripts/load_orders.py path/to/boundary.geojson --apply
 ```
 
-The example path is illustrative; no official evacuation boundary is provided.
-Use a single GeoJSON Polygon, MultiPolygon or Feature, in EPSG:4326.
-The imported polygon is always labelled a training boundary and is not a
-current official order. It replaces the active demo event's stored polygon.
-No current order monitoring, automatic alerts, or changes to actual residents
-are included.
+It replaces the demo event's stored boundary. Fire perimeters from the dataset are not evacuation orders; if you claim a boundary is a real historical order, use a verified source.
 
-## Verification
+## How it's checked
 
-Offline tests and historical context preview passed against the supplied CSVs.
-The live PostGIS write, actual dashboard display, and React build have not been
-tested in the user's Docker environment. The historical data are repository
-records, not independently verified live data.
+`app/geo.py` validates the shape before PostGIS sees it: only Polygon or MultiPolygon, closed rings with at least three distinct points, finite WGS84 coordinates. Height values are dropped. PostGIS then checks the topology (`ST_IsValid`) and rejects an invalid or empty shape. Tests: `tests/test_geo_replay.py`.

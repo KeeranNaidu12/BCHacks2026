@@ -1,23 +1,41 @@
-# Captain map + isolated local demo
+# Captain dashboard and demo
 
-Adapted to the latest React/Flask repository. Copy only the files in this patch into the repository root; preserve your normal `.env` and database. From PowerShell with Docker Desktop running:
+[Documentation index](README.md) · [Local development](local-development.md)
 
-```powershell
+## What the dashboard shows
+
+The dashboard (`frontend/src/pages/CaptainMap.tsx`) is the captain's view of a check-in. It reads `GET /api/groups/<id>/map` every 5 seconds and the fire feed every 60 seconds.
+
+- **Map.** Registered homes drawn as SVG pins on OpenStreetMap tiles, coloured by status. Pins are the addresses households gave when they joined, not anyone's live location. Homes whose address couldn't be matched precisely have no pin.
+- **Priority list.** HELP first, then households with mobility, vehicle or medical needs that haven't replied, then other no-replies, unclear, away and safe. Each row shows the resident's own words (marked when the AI interpreted them), whether the text was delivered, when they replied, and how far a no-reply has been escalated.
+- **Manual marking.** The captain or a sub-captain can mark any household SAFE, HELP or AWAY after a call or a knock on the door. The AI never overrides a captain.
+- **Resident reports.** Things the AI picked out of replies, such as a pet left behind or a neighbour with no ride, with a button to dismiss each one once it's dealt with.
+- **Active fires nearby.** Current fire points from the [BC Wildfire Service feed](https://delivery.maps.gov.bc.ca/arcgis/rest/services/mpcm/bcgwpub/MapServer/502), cached for 5 minutes, sorted by straight-line distance from the centre of the group's homes. Distance is not a measure of safety. The dashboard shows when the feed was fetched and says so when it's unavailable; an empty feed is not an all-clear.
+- **Boundary.** If the event has a stored boundary polygon, it's drawn as a dashed outline. One loaded by the training scripts is labelled "Training boundary (not an official order)". See [Training boundaries](geo-replay.md).
+- **Training replay.** A drill tool, described below.
+
+## Isolated demo
+
+The demo stack has its own database, its own `.env.demo` and different ports, so it can run next to your normal setup without touching it. It never sends real texts, and its six sample households and their replies are synthetic.
+
+With Docker running:
+
+```
 python scripts/start_demo.py
 ```
 
-Open http://localhost:5174/login and use the generated captain email/password printed in the terminal. My groups → Open dashboard. The script uses Docker Compose project `rollcall-demo`, its own database volume and `.env.demo` (gitignored). It creates a fresh password on each successful run, retains the existing demo group on repeat runs, and never sends real SMS. Synthetic household contacts are opted out. The original project can remain running on ports 5173/5000. Do not use this demo for real emergency coordination. To stop it without deleting demo data:
+It prints a captain email and a fresh password. Open http://localhost:5174/login, log in, then **My groups → Open dashboard**. The API is on port 5001. Running it again keeps the demo group and prints a new password.
 
-```powershell
+To stop it without deleting the demo data:
+
+```
 docker compose -p rollcall-demo --env-file .env.demo -f docker-compose.demo.yml down
 ```
 
-The normal project still uses `docker compose up -d --build` and normal accounts. No demo credentials are created by production startup. Authentication, CSRF, group ownership, and the latest household routes are preserved. The map uses SVG with OpenStreetMap tiles, not Leaflet (no new JS dependencies). Household markers are registered addresses, not GPS tracking. The six sample households, coordinates and replies are synthetic. Current fire points come from BCWS Fire Locations - Current: https://delivery.maps.gov.bc.ca/arcgis/rest/services/mpcm/bcgwpub/MapServer/502 . Distance is straight-line from the mean of mapped household coordinates, not a measure of safety or evacuation advice. Perimeters are not implemented; stored event order polygons can be drawn. No feed result is not an all-clear. The map shows fetch time and feed failure separately.
-
-To run full tests, use the original repo's documented separate test database setup. Do not run destructive database tests on your live/demo database. Run frontend typecheck with `npm run typecheck` in frontend after `npm ci`.
+Don't use the demo for real emergency coordination.
 
 ## Training replay
 
-In the captain dashboard, open **Training replay** and select **Use my location**. Allow browser location access on HTTPS or `localhost`. Enter the latitude and longitude of the evacuation spot designated for the drill, within 10 km of your location, then select **Run simulation**. Move the **Replay minute** slider to see how three fictional fires spread over six simulated hours.
+In the dashboard, open **Training replay** and select **Use my location** (browsers allow this on HTTPS or `localhost`). Enter the latitude and longitude of the evacuation spot chosen for the drill, within 10 km, then select **Run simulation**. Move the **Replay minute** slider to watch three fictional fires spread over six simulated hours.
 
-The replay sends the two coordinates to FireWatch when run and does not save them or change check-in data. It does not use live fire reports or look up evacuation sites. The dashed purple line, if present, is a simulated route on a grid, not directions along open roads. Follow official evacuation instructions outside the drill.
+The two coordinates are sent to FireWatch for that one run; they aren't saved and nothing in the check-in changes. The replay doesn't use live fire data. The dashed line, if shown, is a route on the simulation's grid, not directions along real roads. See the [wildfire simulation guide](wildfire-simulation.md) for how it works.

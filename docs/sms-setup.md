@@ -1,4 +1,4 @@
-# SMS check-ins (Programmer B)
+# SMS check-ins
 
 [Documentation index](README.md) · [Local development](local-development.md)
 
@@ -13,7 +13,7 @@ worker          ──► sends queued messages through the SMS provider
 Resident reply  ──► Twilio ──► POST /sms/inbound
                     signature check → dedupe → find contact by phone hash
                     → parse SAFE/HELP/AWAY → update check-in → reply
-React dashboard ──► GET /api/groups/<id>/checkin (polls for counts, map points, priority list)
+React dashboard ──► GET /api/groups/<id>/map (every 5 s: counts, map points, priority list, flags)
 ```
 
 The `messages` table is the send queue (an outbox). Escalation is worked out from the
@@ -21,19 +21,21 @@ database on every tick, so a worker restart can't lose a reminder.
 
 ## Captain API (JSON, for the React frontend)
 
-All need a logged-in captain of that group. POSTs need the `X-CSRFToken` header,
-which `frontend/src/api.ts` already sends.
+All need a logged-in captain or sub-captain of that group; anyone else gets a 404, so the
+group's existence isn't confirmed. POSTs need the `X-CSRFToken` header, which
+`frontend/src/api.ts` already sends.
 
 | Method | Path | Body | Returns |
 | --- | --- | --- | --- |
-| GET | `/api/groups/<id>/checkin` | | `{event: null}` or `{event, counts, checkins}` sorted by priority |
+| GET | `/api/groups/<id>/map` | | `{group, event, households, counts, flags, center, orderPolygon}` |
 | POST | `/api/groups/<id>/checkin` | | `201 {event}`, or `409` if one is running |
 | POST | `/api/events/<id>/all-clear` | | `{event}` |
 | POST | `/api/checkins/<id>/status` | `{"status": "SAFE"}` | `{checkin}` |
+| POST | `/api/flags/<id>/resolve` | | `204`: the resident report leaves the dashboard |
 
-Each item in `checkins` has `status`, `reply`, `remindersSent` and a `household` with
-`address`, `lat`, `lng` and the needs flags. Priority order: HELP, no reply with a
-priority need, no reply, unclear, away, safe.
+Each item in `households` has `address`, `lat`, `lng`, `status`, `reply`, `parsedBy`,
+`needs`, `delivery`, `escalation` and `repliedAt`, already sorted by priority: HELP,
+no reply with a priority need, no reply, unclear, away, safe.
 
 ## 1. Try it with the mock provider (no Twilio)
 
@@ -71,8 +73,11 @@ still mark the household HELP and alert the captain.
 To replace the canned text, put the number in a **Messaging Service**, turn on
 **Advanced Opt-Out**, and set the HELP reply to:
 
-> FireWatch: your captain has been alerted. If you're in immediate danger, call 911.
+> FireWatch: if a check-in is running, your captain has been alerted. If you're in immediate danger, call 911.
 
+("If a check-in is running" matters: Twilio sends this reply even when no check-in is
+active.) With Advanced Opt-Out on, Twilio forwards the text with `OptOutType=HELP`; the
+webhook marks the household HELP and alerts the captain, but sends no second reply.
 Advanced Opt-Out can't be turned off again without contacting Twilio support.
 STOP works the same way: Twilio blocks further texts and we set `contacts.opted_out`.
 
@@ -107,3 +112,6 @@ docker compose exec backend python scripts/try_ai.py "we're out but mrs dubois n
 ```
 
 `AI_PROVIDER=mock` runs everything without a key (the mock always answers UNCLEAR).
+
+To score the AI against the labelled replies in `eval/cases.csv`, see
+[Score the AI reader](local-development.md#4-score-the-ai-reader).
