@@ -11,6 +11,7 @@ from sqlalchemy import select
 from app.extensions import db
 from app.models import CheckIn, Contact, Message
 from conftest import DatabaseTestCase
+from app.sms import copy
 
 RESIDENT = "+12505550200"  # join_group()'s default phone
 
@@ -67,7 +68,7 @@ class InboundSmsTests(DatabaseTestCase):
 
     def test_unclear_reply_asks_again(self):
         response = self.reply("who is this?")
-        self.assertIn("didn't understand", response.get_data(as_text=True))
+        self.assertIn(copy.unclear(), response.get_data(as_text=True))
         self.assertEqual(self.checkin().status, "UNCLEAR")
 
     def test_same_message_sid_is_only_recorded_once(self):

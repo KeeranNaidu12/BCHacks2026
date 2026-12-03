@@ -8,7 +8,8 @@ import re
 from dataclasses import dataclass
 
 HELP_WORDS = {"help", "sos", "stuck", "trapped", "injured", "hurt", "emergency", "need", "cant get out", "cannot get out", "blocked", "no gas", "wont start", "on fire"}
-HELP_PHRASES = ("not safe", "not ok", "not okay", "cant leave", "cannot leave", "no car", "no ride")
+HELP_PHRASES = ("not safe", "not ok", "not okay", "cant leave", "cannot leave", "no car", "no ride",
+                "cant get out", "cannot get out", "no gas", "wont start", "on fire")
 SAFE_WORDS = {"safe", "ok", "okay", "fine", "evacuated", "left",}
 AWAY_WORDS = {"away", "gone", "travelling", "traveling", "vacation"}
 AWAY_PHRASES = ("not home", "not at home", "not there", "out of town")
