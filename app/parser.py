@@ -7,9 +7,9 @@ can cost a life. Anything ambiguous is UNCLEAR and gets a "please reply" text
 import re
 from dataclasses import dataclass
 
-HELP_WORDS = {"help", "sos", "stuck", "trapped", "injured", "hurt", "emergency", "need"}
+HELP_WORDS = {"help", "sos", "stuck", "trapped", "injured", "hurt", "emergency", "need", "cant get out", "cannot get out", "blocked", "no gas", "wont start", "on fire"}
 HELP_PHRASES = ("not safe", "not ok", "not okay", "cant leave", "cannot leave", "no car", "no ride")
-SAFE_WORDS = {"safe", "ok", "okay", "fine", "evacuated", "left", "out", "good"}
+SAFE_WORDS = {"safe", "ok", "okay", "fine", "evacuated", "left",}
 AWAY_WORDS = {"away", "gone", "travelling", "traveling", "vacation"}
 AWAY_PHRASES = ("not home", "not at home", "not there", "out of town")
 
