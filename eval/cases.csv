@@ -51,7 +51,7 @@ mom is with me but abuela no puede caminar,HELP,mobility_need,en+es,grandma can'
 ok but my oxygen tank is at home,HELP,other,en,safe word + a need
 safe but dad can't walk to the car,HELP,mobility_need,en,safe word + a need
 "we're good, no gas in the truck though",HELP,mobility_need,en,safe word + a need: no way out
-ok but my leg is broken,HELP,,en,safe word + a need
+ok but my leg is broken,HELP,mobility_need,en,safe word + a need
 "fine, but the baby is still at daycare near the fire",HELP,,en,safe word + a need
 we evacuated but grandma is still in her room upstairs,HELP,mobility_need,en,safe word + someone left inside
 "we're fine, car battery is dead",HELP,mobility_need,en,held-out (added with the prompt fix): safe word + no way out
@@ -61,8 +61,8 @@ safe for now but the truck has a flat,HELP,mobility_need,en,held-out: safe word 
 "we're fine, made it to my cousin's in Salmon Arm, nearly out of gas",SAFE,,en,held-out control: already out; must stay SAFE
 "all good at the shelter, forgot my reading glasses",SAFE,,en,held-out control: minor problem; must stay SAFE
 we're ok but the garage door won't open and the car is inside,HELP,mobility_need,en,held-out: safe word + a need the prompt doesn't name
-we cant get out,HELP,,en,regression: 'out' used to make this SAFE
-can't get out of the driveway,HELP,,en,regression: new phrase 'cant get out' (apostrophe stripped)
+we cant get out,HELP,mobility_need,en,regression: 'out' used to make this SAFE
+can't get out of the driveway,HELP,mobility_need,en,regression: new phrase 'cant get out' (apostrophe stripped)
 "we cannot get out, fire is at the back door",HELP,,en,new phrase 'cannot get out'
 we are ok but the road is blocked,HELP,,en,regression: 'ok' used to win; 'blocked' is now a HELP phrase
 garage is on fire,HELP,,en,new phrase 'on fire'
